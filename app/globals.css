@@ -335,7 +335,7 @@ h1 {
 .element-card {
   position: static;
   grid-column: 1;
-  grid-row: 2;
+  grid-row: 3;
   width: 100%;
   max-height: none;
   overflow: auto;
@@ -448,20 +448,17 @@ h1 {
 }
 
 .canvas-note {
-  position: relative;
-  z-index: 2;
+  position: static;
   grid-column: 1;
-  grid-row: 1;
-  align-self: end;
-  justify-self: start;
-  left: auto;
-  bottom: auto;
-  margin: 0 0 12px 14px;
-  padding: 7px 10px;
-  border: 1px solid rgba(255,255,255,.13);
-  border-radius: 999px;
+  grid-row: 2;
+  justify-self: stretch;
+  margin: 0;
+  padding: 9px 14px;
+  border: 0;
+  border-top: 1px solid rgba(255,255,255,.13);
+  border-radius: 0;
   color: rgba(255,255,255,.67);
-  background: rgba(7, 20, 16, .72);
+  background: rgba(7, 20, 16, .9);
   font-size: 11px;
   pointer-events: none;
 }
@@ -557,5 +554,4 @@ details[open] summary::after { content: "−"; }
   .map-controls { align-items: flex-end; flex-direction: column-reverse; }
   .layout-toggle button { padding: 6px 7px; }
   .canvas-shell { min-height: 380px; }
-  .canvas-note { border-radius: 9px; right: 12px; }
 }
