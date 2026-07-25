@@ -402,6 +402,53 @@ function polyLatex(poly: Poly): string {
   return terms.reverse().join("+") || "0";
 }
 
+function polyValueLatex(poly: Poly, variable: string): string {
+  const terms = poly
+    .map((coefficient, degree) => ({ coefficient, degree }))
+    .filter(({ coefficient }) => coefficient !== 0)
+    .map(({ coefficient, degree }) => {
+      const c = coefficient === 1 && degree > 0 ? "" : `${coefficient}`;
+      if (degree === 0) return c;
+      if (degree === 1) return `${c}${variable}`;
+      return `${c}${variable}^{${degree}}`;
+    });
+  return terms.reverse().join("+") || "0";
+}
+
+function discreteLog(field: FieldModel, element: number): number | null {
+  if (element === 0) return null;
+  const epsilon = epsilonId(field);
+  let value = 1;
+  for (let exponent = 0; exponent < field.size - 1; exponent += 1) {
+    if (value === element) return exponent;
+    value = field.mul(value, epsilon);
+  }
+  return null;
+}
+
+function subfieldCoordinates(field: FieldModel, d: number, element: number): Poly | null {
+  if (field.pow(element, field.p ** d) !== element) return null;
+  const alpha = field.pow(epsilonId(field), (field.size - 1) / (field.p ** d - 1));
+  const powers = Array.from({ length: d }, (_, degree) => field.pow(alpha, degree));
+  for (let encoded = 0; encoded < field.p ** d; encoded += 1) {
+    let remaining = encoded;
+    let value = 0;
+    const coefficients = Array(d).fill(0);
+    for (let degree = 0; degree < d; degree += 1) {
+      coefficients[degree] = remaining % field.p;
+      remaining = Math.floor(remaining / field.p);
+      if (coefficients[degree]) {
+        value = field.add(
+          value,
+          field.mul(coefficients[degree], powers[degree]),
+        );
+      }
+    }
+    if (value === element) return coefficients;
+  }
+  return null;
+}
+
 function matrixLatex(matrix: Matrix): string {
   return `\\begin{bmatrix}${matrix.map((row) => row.join("&")).join("\\\\")}\\end{bmatrix}`;
 }
@@ -432,14 +479,19 @@ function FieldCanvas({
   field,
   active,
   layoutMode,
+  selectedElement,
+  onSelectElement,
 }: {
   field: FieldModel;
   active: number[];
-  layoutMode: "structured" | "ambient";
+  layoutMode: "structured" | "uniform" | "ambient";
+  selectedElement: number | null;
+  onSelectElement: (id: number) => void;
 }) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const pointsRef = useRef<Point[]>([]);
   const dragRef = useRef<number | null>(null);
+  const pointerStartRef = useRef<{ id: number; x: number; y: number; moved: boolean } | null>(null);
   const highlightedMembers = useMemo(
     () =>
       active.map((d) => {
@@ -469,7 +521,20 @@ function FieldCanvas({
 
   useEffect(() => {
     const points = pointsRef.current;
-    if (!points.length || layoutMode !== "structured") return;
+    if (!points.length) return;
+
+    if (layoutMode === "uniform") {
+      points.forEach((point, i) => {
+        const index = i + 1;
+        point.x = point.tx = 0.02 + radicalInverse(index, 2) * 0.96;
+        point.y = point.ty = 0.025 + radicalInverse(index, 3) * 0.95;
+        point.vx = 0;
+        point.vy = 0;
+        point.pinned = false;
+      });
+      return;
+    }
+    if (layoutMode !== "structured") return;
 
     if (active.length === 0) {
       points.forEach((point) => {
@@ -541,7 +606,7 @@ function FieldCanvas({
             point.x = point.tx;
             point.y = point.ty;
           }
-        } else {
+        } else if (layoutMode === "ambient") {
           point.vx += Math.sin(time + i * 1.71) * 0.000003;
           point.vy += Math.cos(time * 0.8 + i * 1.37) * 0.000003;
           point.vx *= 0.992;
@@ -584,6 +649,13 @@ function FieldCanvas({
           ? COLORS[memberships[memberships.length - 1].layer]
           : "#b9c3cb";
         context.fill();
+        if (id === selectedElement) {
+          context.beginPath();
+          context.arc(point.x * rect.width, point.y * rect.height, baseRadius + 4, 0, Math.PI * 2);
+          context.strokeStyle = "#ffffff";
+          context.lineWidth = 2;
+          context.stroke();
+        }
         memberships.slice(0, -1).forEach(({ layer }, ring) => {
           context.beginPath();
           context.arc(
@@ -602,7 +674,7 @@ function FieldCanvas({
     };
     draw();
     return () => cancelAnimationFrame(animation);
-  }, [field, active, highlightedMembers, layoutMode]);
+  }, [field, active, highlightedMembers, layoutMode, selectedElement]);
 
   const locate = useCallback((event: React.PointerEvent<HTMLCanvasElement>) => {
     const canvas = canvasRef.current;
@@ -621,8 +693,17 @@ function FieldCanvas({
         }
       });
       dragRef.current = nearest >= 0 ? nearest : null;
-      if (nearest >= 0) event.currentTarget.setPointerCapture(event.pointerId);
+      if (nearest >= 0) {
+        pointerStartRef.current = { id: nearest, x: event.clientX, y: event.clientY, moved: false };
+        event.currentTarget.setPointerCapture(event.pointerId);
+      }
     } else if (event.type === "pointermove" && dragRef.current !== null) {
+      if (layoutMode === "uniform") return;
+      const start = pointerStartRef.current;
+      if (start && Math.hypot(event.clientX - start.x, event.clientY - start.y) > 4) {
+        start.moved = true;
+      }
+      if (!start?.moved) return;
       const point = pointsRef.current[dragRef.current];
       point.x = Math.max(0.015, Math.min(0.985, x));
       point.y = Math.max(0.02, Math.min(0.98, y));
@@ -630,9 +711,12 @@ function FieldCanvas({
       point.vy = 0;
       point.pinned = true;
     } else {
+      const start = pointerStartRef.current;
+      if (event.type === "pointerup" && start && !start.moved) onSelectElement(start.id);
       dragRef.current = null;
+      pointerStartRef.current = null;
     }
-  }, []);
+  }, [layoutMode, onSelectElement]);
 
   return (
     <canvas
@@ -654,8 +738,9 @@ export default function FiniteFieldLab() {
     const modulus = conwayPolynomial(2, 6);
     return makeField(2, 6, modulus);
   });
-  const [layoutMode, setLayoutMode] = useState<"structured" | "ambient">("structured");
+  const [layoutMode, setLayoutMode] = useState<"structured" | "uniform" | "ambient">("structured");
   const [active, setActive] = useState<number[]>([2]);
+  const [selectedElement, setSelectedElement] = useState<number | null>(null);
   const [chainIndex, setChainIndex] = useState(0);
   const [error, setError] = useState("");
   const fieldChains = useMemo(() => chains(field.r), [field]);
@@ -665,6 +750,20 @@ export default function FiniteFieldLab() {
     () => generatorMatrix(field, basis.exponents),
     [field, basis.exponents],
   );
+  const selectedInfo = useMemo(() => {
+    if (selectedElement === null) return null;
+    return {
+      exponent: discreteLog(field, selectedElement),
+      ambientPolynomial: field.vector(selectedElement),
+      subfields: active
+        .map((d) => ({
+          d,
+          polynomial: conwayPolynomial(field.p, d),
+          coordinates: subfieldCoordinates(field, d, selectedElement),
+        }))
+        .filter((entry) => entry.coordinates !== null),
+    };
+  }, [field, active, selectedElement]);
 
   const construct = () => {
     const p = Number(pInput);
@@ -681,6 +780,7 @@ export default function FiniteFieldLab() {
       const modulus = conwayPolynomial(p, r);
       setField(makeField(p, r, modulus));
       setActive([]);
+      setSelectedElement(null);
       setChainIndex(0);
       setError("");
     } catch (caught) {
@@ -742,6 +842,13 @@ export default function FiniteFieldLab() {
                   Static structure
                 </button>
                 <button
+                  className={layoutMode === "uniform" ? "active" : ""}
+                  aria-pressed={layoutMode === "uniform"}
+                  onClick={() => setLayoutMode("uniform")}
+                >
+                  Uniform fixed
+                </button>
+                <button
                   className={layoutMode === "ambient" ? "active" : ""}
                   aria-pressed={layoutMode === "ambient"}
                   onClick={() => setLayoutMode("ambient")}
@@ -773,11 +880,48 @@ export default function FiniteFieldLab() {
             })}
           </div>
           <div className="canvas-shell">
-            <FieldCanvas field={field} active={active} layoutMode={layoutMode} />
+            <FieldCanvas
+              field={field}
+              active={active}
+              layoutMode={layoutMode}
+              selectedElement={selectedElement}
+              onSelectElement={setSelectedElement}
+            />
+            <div className={selectedInfo ? "element-card visible" : "element-card"}>
+              {selectedInfo ? (
+                <>
+                  <div className="element-card-heading">
+                    <span>Selected element</span>
+                    <button aria-label="Close element details" onClick={() => setSelectedElement(null)}>×</button>
+                  </div>
+                  <MathTex block>
+                    {selectedInfo.exponent === null
+                      ? "0"
+                      : `\\epsilon^{${selectedInfo.exponent}}`}
+                  </MathTex>
+                  <p>Ambient residue class</p>
+                  <MathTex block>
+                    {`[${polyValueLatex(selectedInfo.ambientPolynomial, "x")}]\\in\\mathbb F_{${field.p}}[x]/(C_{${field.p},${field.r}})`}
+                  </MathTex>
+                  {selectedInfo.subfields.map(({ d, polynomial, coordinates }) => (
+                    <div className="subfield-residue" key={d}>
+                      <p><MathTex>{`\\mathbb F_{${field.p}^{${d}}}`}</MathTex> residue class</p>
+                      <MathTex block>
+                        {`[${polyValueLatex(coordinates!, "x")}]\\in\\mathbb F_{${field.p}}[x]/(C_{${field.p},${d}}),\\quad C_{${field.p},${d}}(x)=${polyLatex(polynomial)}`}
+                      </MathTex>
+                    </div>
+                  ))}
+                </>
+              ) : (
+                <span>Click a dot to inspect its field identities.</span>
+              )}
+            </div>
             <div className="canvas-note">
               {layoutMode === "structured"
                 ? "static until a subfield selection changes · released dots stay put"
-                : "ambient drift · released dots stay put"} · connected points share a subfield
+                : layoutMode === "uniform"
+                  ? "uniform fixed positions · subfield selections never move dots"
+                  : "ambient drift · released dots stay put"} · connected points share a subfield
             </div>
           </div>
           <div className="legend">

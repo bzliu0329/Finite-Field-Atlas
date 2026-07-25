@@ -236,9 +236,67 @@ h1 {
   height: 100%;
   display: block;
   touch-action: none;
-  cursor: grab;
+  cursor: crosshair;
 }
-.field-canvas:active { cursor: grabbing; }
+.field-canvas:active { cursor: crosshair; }
+
+.element-card {
+  position: absolute;
+  top: 12px;
+  right: 12px;
+  width: min(390px, calc(100% - 24px));
+  max-height: calc(100% - 62px);
+  overflow: auto;
+  padding: 11px 13px;
+  border: 1px solid rgba(255,255,255,.15);
+  border-radius: 12px;
+  color: rgba(255,255,255,.72);
+  background: rgba(7, 20, 16, .84);
+  backdrop-filter: blur(10px);
+  font-size: 11px;
+  pointer-events: none;
+}
+
+.element-card.visible {
+  color: rgba(255,255,255,.92);
+  pointer-events: auto;
+}
+
+.element-card-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 4px;
+  color: #fff;
+  font-weight: 800;
+  letter-spacing: .05em;
+  text-transform: uppercase;
+}
+
+.element-card-heading button {
+  width: 24px;
+  height: 24px;
+  border: 0;
+  border-radius: 50%;
+  color: white;
+  background: rgba(255,255,255,.1);
+  font-size: 17px;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.element-card p {
+  margin: 8px 0 2px;
+  color: rgba(255,255,255,.6);
+  font-size: 10px;
+  font-weight: 750;
+  letter-spacing: .05em;
+  text-transform: uppercase;
+}
+
+.element-card .katex { color: white; font-size: .94em; }
+.element-card .math-block { overflow-x: auto; }
+.subfield-residue { border-top: 1px solid rgba(255,255,255,.1); margin-top: 8px; padding-top: 2px; }
 
 .canvas-note {
   position: absolute;
