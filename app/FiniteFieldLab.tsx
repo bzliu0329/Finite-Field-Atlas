@@ -616,6 +616,143 @@ function MathTex({ children, block = false }: { children: string; block?: boolea
   );
 }
 
+function SubfieldLattice({
+  field,
+  fieldChains,
+  chainIndex,
+  onSelectChain,
+}: {
+  field: FieldModel;
+  fieldChains: number[][];
+  chainIndex: number;
+  onSelectChain: (index: number) => void;
+}) {
+  const canvasRef = useRef<HTMLCanvasElement>(null);
+  const degrees = useMemo(() => divisors(field.r), [field.r]);
+  const maxLevel = Math.max(...degrees.map((d) => primeFactors(d).length), 1);
+  const positions = useMemo(() => {
+    const byLevel = new Map<number, number[]>();
+    degrees.forEach((d) => {
+      const level = primeFactors(d).length;
+      byLevel.set(level, [...(byLevel.get(level) ?? []), d]);
+    });
+    const result = new Map<number, { x: number; y: number }>();
+    byLevel.forEach((levelDegrees, level) => {
+      levelDegrees.sort((a, b) => b - a).forEach((d, index) => {
+        const x =
+          levelDegrees.length === 1
+            ? 0.5
+            : 0.17 + (index * 0.66) / (levelDegrees.length - 1);
+        const y = 0.88 - (level * 0.76) / maxLevel;
+        result.set(d, { x, y });
+      });
+    });
+    return result;
+  }, [degrees, maxLevel]);
+  const edges = useMemo(
+    () =>
+      degrees.flatMap((lower) =>
+        degrees
+          .filter(
+            (upper) =>
+              upper > lower &&
+              upper % lower === 0 &&
+              primeDivisors(upper / lower).includes(upper / lower),
+          )
+          .map((upper) => ({ lower, upper, degree: upper / lower })),
+      ),
+    [degrees],
+  );
+  const selectedChain = fieldChains[Math.min(chainIndex, fieldChains.length - 1)];
+  const selectedEdges = new Set(
+    selectedChain.slice(0, -1).map((upper, index) => `${upper}:${selectedChain[index + 1]}`),
+  );
+
+  useEffect(() => {
+    const canvas = canvasRef.current;
+    if (!canvas) return;
+    const draw = () => {
+      const rect = canvas.getBoundingClientRect();
+      const ratio = Math.min(window.devicePixelRatio || 1, 2);
+      canvas.width = Math.max(1, Math.floor(rect.width * ratio));
+      canvas.height = Math.max(1, Math.floor(rect.height * ratio));
+      const context = canvas.getContext("2d");
+      if (!context) return;
+      context.setTransform(ratio, 0, 0, ratio, 0, 0);
+      context.clearRect(0, 0, rect.width, rect.height);
+      edges.forEach(({ lower, upper }) => {
+        const from = positions.get(upper)!;
+        const to = positions.get(lower)!;
+        const selected = selectedEdges.has(`${upper}:${lower}`);
+        context.beginPath();
+        context.moveTo(from.x * rect.width, from.y * rect.height);
+        context.lineTo(to.x * rect.width, to.y * rect.height);
+        context.strokeStyle = selected ? "#0f5f4d" : "#899891";
+        context.lineWidth = selected ? 3 : 1.35;
+        context.stroke();
+      });
+    };
+    draw();
+    const observer = new ResizeObserver(draw);
+    observer.observe(canvas);
+    return () => observer.disconnect();
+  }, [edges, positions, selectedEdges]);
+
+  const selectThroughNode = (degree: number) => {
+    const candidates = fieldChains
+      .map((chain, index) => ({ chain, index }))
+      .filter(({ chain }) => chain.includes(degree));
+    if (!candidates.length) return;
+    if (selectedChain.includes(degree) && candidates.length > 1) {
+      const currentPosition = candidates.findIndex(({ index }) => index === chainIndex);
+      onSelectChain(candidates[(currentPosition + 1) % candidates.length].index);
+      return;
+    }
+    candidates.sort((left, right) => {
+      const leftScore = left.chain.filter((d) => selectedChain.includes(d)).length;
+      const rightScore = right.chain.filter((d) => selectedChain.includes(d)).length;
+      return rightScore - leftScore || left.index - right.index;
+    });
+    onSelectChain(candidates[0].index);
+  };
+
+  return (
+    <div className="subfield-lattice" role="group" aria-label="Clickable subfield lattice">
+      <canvas ref={canvasRef} className="lattice-lines" aria-hidden="true" />
+      {edges.map(({ lower, upper, degree }) => {
+        const from = positions.get(upper)!;
+        const to = positions.get(lower)!;
+        return (
+          <span
+            className={selectedEdges.has(`${upper}:${lower}`) ? "lattice-edge-label active" : "lattice-edge-label"}
+            key={`${upper}-${lower}`}
+            style={{
+              left: `${((from.x + to.x) / 2) * 100}%`,
+              top: `${((from.y + to.y) / 2) * 100}%`,
+            }}
+          >
+            {degree}
+          </span>
+        );
+      })}
+      {degrees.map((degree) => {
+        const position = positions.get(degree)!;
+        return (
+          <button
+            key={degree}
+            className={selectedChain.includes(degree) ? "lattice-node active" : "lattice-node"}
+            style={{ left: `${position.x * 100}%`, top: `${position.y * 100}%` }}
+            aria-pressed={selectedChain.includes(degree)}
+            onClick={() => selectThroughNode(degree)}
+          >
+            <MathTex>{`\\mathbb F_{${field.p}^{${degree}}}`}</MathTex>
+          </button>
+        );
+      })}
+    </div>
+  );
+}
+
 function radicalInverse(value: number, base: number) {
   let result = 0;
   let fraction = 1 / base;
@@ -939,12 +1076,13 @@ export default function FiniteFieldLab() {
   const [calculationResult, setCalculationResult] = useState<number | null>(null);
   const [chainIndex, setChainIndex] = useState(0);
   const [error, setError] = useState("");
+  const largeFieldMode = field.size > MAX_RENDERED_POINTS;
   const fieldChains = useMemo(() => chains(field.r), [field]);
   const selectedChain = fieldChains[Math.min(chainIndex, fieldChains.length - 1)];
   const basis = useMemo(() => chainBasis(field, selectedChain), [field, selectedChain]);
   const renderedElements = useMemo(
-    () => sampledFieldElements(field, active),
-    [field, active],
+    () => (largeFieldMode ? [] : sampledFieldElements(field, active)),
+    [field, active, largeFieldMode],
   );
   const epsilonMatrix = useMemo(
     () => generatorMatrix(field, basis.exponents),
@@ -1121,7 +1259,7 @@ export default function FiniteFieldLab() {
       </header>
 
       <section className="workspace">
-        <article className="visual-card">
+        <article className={largeFieldMode ? "visual-card large-field-hidden" : "visual-card"}>
           <div className="card-heading">
             <div>
               <p className="kicker">Element map</p>
@@ -1378,24 +1516,45 @@ export default function FiniteFieldLab() {
           <div className="inspector-intro">
             <p className="kicker">Compatible Conway model</p>
             <MathTex block>{`C_{${field.p},${field.r}}(x)=${polyLatex(field.modulus)},\\qquad \\epsilon=x\\bmod C_{${field.p},${field.r}}`}</MathTex>
+            {largeFieldMode && (
+              <p className="large-field-notice">
+                Large-field lattice mode: the field has {field.size.toLocaleString()} elements, so
+                the element canvas is replaced by its exact subfield lattice.
+              </p>
+            )}
           </div>
           <div className="chain-picker">
             <span>Subfield chain</span>
-            <div className="latex-chain-options" role="listbox" aria-label="Subfield chain">
-              {fieldChains.map((chain, index) => (
-                <button
-                  key={chain.join("-")}
-                  role="option"
-                  aria-selected={chainIndex === index}
-                  className={chainIndex === index ? "active" : ""}
-                  onClick={() => setChainIndex(index)}
-                >
-                  <MathTex>
-                    {chain.map((d) => `\\mathbb F_{${field.p}^{${d}}}`).join("\\supset")}
-                  </MathTex>
-                </button>
-              ))}
-            </div>
+            {largeFieldMode ? (
+              <>
+                <p className="lattice-guidance">
+                  Click a field node to select a saturated chain passing through it. Click an
+                  already selected branching node to cycle through compatible paths.
+                </p>
+                <SubfieldLattice
+                  field={field}
+                  fieldChains={fieldChains}
+                  chainIndex={chainIndex}
+                  onSelectChain={setChainIndex}
+                />
+              </>
+            ) : (
+              <div className="latex-chain-options" role="listbox" aria-label="Subfield chain">
+                {fieldChains.map((chain, index) => (
+                  <button
+                    key={chain.join("-")}
+                    role="option"
+                    aria-selected={chainIndex === index}
+                    className={chainIndex === index ? "active" : ""}
+                    onClick={() => setChainIndex(index)}
+                  >
+                    <MathTex>
+                      {chain.map((d) => `\\mathbb F_{${field.p}^{${d}}}`).join("\\supset")}
+                    </MathTex>
+                  </button>
+                ))}
+              </div>
+            )}
           </div>
 
           <details open>
