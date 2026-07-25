@@ -142,6 +142,10 @@ h1 {
   display: none;
 }
 
+.lattice-only-hidden {
+  display: none;
+}
+
 .card-heading {
   display: flex;
   align-items: center;

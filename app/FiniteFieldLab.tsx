@@ -617,18 +617,20 @@ function MathTex({ children, block = false }: { children: string; block?: boolea
 }
 
 function SubfieldLattice({
-  field,
+  p,
+  r,
   fieldChains,
   chainIndex,
   onSelectChain,
 }: {
-  field: FieldModel;
+  p: number;
+  r: number;
   fieldChains: number[][];
   chainIndex: number;
   onSelectChain: (index: number) => void;
 }) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
-  const degrees = useMemo(() => divisors(field.r), [field.r]);
+  const degrees = useMemo(() => divisors(r), [r]);
   const maxLevel = Math.max(...degrees.map((d) => primeFactors(d).length), 1);
   const positions = useMemo(() => {
     const byLevel = new Map<number, number[]>();
@@ -745,7 +747,7 @@ function SubfieldLattice({
             aria-pressed={selectedChain.includes(degree)}
             onClick={() => selectThroughNode(degree)}
           >
-            <MathTex>{`\\mathbb F_{${field.p}^{${degree}}}`}</MathTex>
+            <MathTex>{`\\mathbb F_{${p}^{${degree}}}`}</MathTex>
           </button>
         );
       })}
@@ -1076,6 +1078,13 @@ export default function FiniteFieldLab() {
   const [calculationResult, setCalculationResult] = useState<number | null>(null);
   const [chainIndex, setChainIndex] = useState(0);
   const [error, setError] = useState("");
+  const [latticeOnly, setLatticeOnly] = useState<{ p: number; r: number } | null>(null);
+  const latticeOnlyChains = useMemo(
+    () => chains(latticeOnly?.r ?? field.r),
+    [latticeOnly, field.r],
+  );
+  const latticeOnlySelectedChain =
+    latticeOnlyChains[Math.min(chainIndex, latticeOnlyChains.length - 1)];
   const largeFieldMode = field.size > MAX_RENDERED_POINTS;
   const fieldChains = useMemo(() => chains(field.r), [field]);
   const selectedChain = fieldChains[Math.min(chainIndex, fieldChains.length - 1)];
@@ -1179,21 +1188,26 @@ export default function FiniteFieldLab() {
       setError("Choose a prime p and a positive integer r.");
       return;
     }
-    if (p ** r > MAX_FIELD_SIZE) {
-      setError(`This interactive view supports at most ${MAX_FIELD_SIZE.toLocaleString()} dots.`);
+    if (!Number.isSafeInteger(p ** r) || p ** r > MAX_FIELD_SIZE) {
+      setLatticeOnly({ p, r });
+      setChainIndex(0);
+      setError("");
       return;
     }
     try {
       const modulus = conwayPolynomial(p, r);
       setField(makeField(p, r, modulus));
+      setLatticeOnly(null);
       setActive([]);
       setSelectedElement(null);
       setOperandElements([]);
       setCalculationResult(null);
       setChainIndex(0);
       setError("");
-    } catch (caught) {
-      setError(caught instanceof Error ? caught.message : "Construction failed.");
+    } catch {
+      setLatticeOnly({ p, r });
+      setChainIndex(0);
+      setError("");
     }
   };
 
@@ -1258,7 +1272,53 @@ export default function FiniteFieldLab() {
         </div>
       </header>
 
-      <section className="workspace">
+      {latticeOnly && (
+        <section className="workspace">
+          <aside className="inspector lattice-only-inspector">
+            <div className="inspector-intro">
+              <p className="kicker">Exact subfield structure</p>
+              <MathTex block>{`\\mathbb F_{${latticeOnly.p}^{${latticeOnly.r}}}`}</MathTex>
+              <p className="large-field-notice">
+                The element set is beyond safe in-browser arithmetic, so this view focuses on the
+                exact subfield lattice and its saturated chains.
+              </p>
+            </div>
+            <div className="chain-picker">
+              <span>Subfield lattice</span>
+              <p className="lattice-guidance">
+                Click a node to select a compatible saturated chain. Click a selected branching
+                node to cycle through the other compatible paths.
+              </p>
+              <SubfieldLattice
+                p={latticeOnly.p}
+                r={latticeOnly.r}
+                fieldChains={latticeOnlyChains}
+                chainIndex={chainIndex}
+                onSelectChain={setChainIndex}
+              />
+            </div>
+            <details open>
+              <summary>Selected saturated chain</summary>
+              <div className="detail-body">
+                <MathTex block>
+                  {latticeOnlySelectedChain
+                    .map((d) => `\\mathbb F_{${latticeOnly.p}^{${d}}}`)
+                    .join("\\supset")}
+                </MathTex>
+                <p className="muted">
+                  Prime extension degrees:{" "}
+                  {latticeOnlySelectedChain
+                    .slice(0, -1)
+                    .map((degree, index) => degree / latticeOnlySelectedChain[index + 1])
+                    .join(" → ")}
+                </p>
+              </div>
+            </details>
+          </aside>
+        </section>
+      )}
+
+      <section className={latticeOnly ? "workspace lattice-only-hidden" : "workspace"}>
         <article className={largeFieldMode ? "visual-card large-field-hidden" : "visual-card"}>
           <div className="card-heading">
             <div>
@@ -1524,37 +1584,18 @@ export default function FiniteFieldLab() {
             )}
           </div>
           <div className="chain-picker">
-            <span>Subfield chain</span>
-            {largeFieldMode ? (
-              <>
-                <p className="lattice-guidance">
-                  Click a field node to select a saturated chain passing through it. Click an
-                  already selected branching node to cycle through compatible paths.
-                </p>
-                <SubfieldLattice
-                  field={field}
-                  fieldChains={fieldChains}
-                  chainIndex={chainIndex}
-                  onSelectChain={setChainIndex}
-                />
-              </>
-            ) : (
-              <div className="latex-chain-options" role="listbox" aria-label="Subfield chain">
-                {fieldChains.map((chain, index) => (
-                  <button
-                    key={chain.join("-")}
-                    role="option"
-                    aria-selected={chainIndex === index}
-                    className={chainIndex === index ? "active" : ""}
-                    onClick={() => setChainIndex(index)}
-                  >
-                    <MathTex>
-                      {chain.map((d) => `\\mathbb F_{${field.p}^{${d}}}`).join("\\supset")}
-                    </MathTex>
-                  </button>
-                ))}
-              </div>
-            )}
+            <span>Subfield lattice</span>
+            <p className="lattice-guidance">
+              Click a field node to select a saturated chain passing through it. Click an already
+              selected branching node to cycle through compatible paths.
+            </p>
+            <SubfieldLattice
+              p={field.p}
+              r={field.r}
+              fieldChains={fieldChains}
+              chainIndex={chainIndex}
+              onSelectChain={setChainIndex}
+            />
           </div>
 
           <details open>
