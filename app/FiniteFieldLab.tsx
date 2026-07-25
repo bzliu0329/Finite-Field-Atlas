@@ -389,6 +389,33 @@ function generatorMatrix(field: FieldModel, basisExponents: number[]): Matrix {
   return matMul(matMul(matInv(change, field.p), powerMatrix, field.p), change, field.p);
 }
 
+function multiplicationMatrix(
+  field: FieldModel,
+  element: number,
+  basisElements: number[],
+): Matrix {
+  const change = Array.from(
+    { length: field.r },
+    (_, row) => basisElements.map((basisElement) => field.vector(basisElement)[row]),
+  );
+  const products = Array.from(
+    { length: field.r },
+    (_, row) =>
+      basisElements.map(
+        (basisElement) => field.vector(field.mul(element, basisElement))[row],
+      ),
+  );
+  return matMul(matInv(change, field.p), products, field.p);
+}
+
+function blockDiagonalLatex(blockName: string, repeats: number): string {
+  return `\\begin{bmatrix}${Array.from(
+    { length: repeats },
+    (_, row) =>
+      Array.from({ length: repeats }, (_, column) => (row === column ? blockName : "0")).join("&"),
+  ).join("\\\\")}\\end{bmatrix}`;
+}
+
 function polyLatex(poly: Poly): string {
   const terms = poly
     .map((coefficient, degree) => ({ coefficient, degree }))
@@ -752,9 +779,57 @@ export default function FiniteFieldLab() {
   );
   const selectedInfo = useMemo(() => {
     if (selectedElement === null) return null;
+    const ambientBasis = Array.from({ length: field.r }, (_, degree) => field.p ** degree);
+    const bestSubfieldDegree = divisors(field.r).find(
+      (d) => d < field.r && field.pow(selectedElement, field.p ** d) === selectedElement,
+    );
+    let kronecker:
+      | {
+          d: number;
+          repeats: number;
+          alphaExponent: number;
+          basisExponents: number[];
+          subfieldBlock: Matrix;
+          fullMatrix: Matrix;
+        }
+      | null = null;
+    if (bestSubfieldDegree !== undefined) {
+      const d = bestSubfieldDegree;
+      const repeats = field.r / d;
+      const epsilon = epsilonId(field);
+      const alphaExponent = (field.size - 1) / (field.p ** d - 1);
+      const alpha = field.pow(epsilon, alphaExponent);
+      const basisElements = Array.from({ length: repeats }, (_, j) =>
+        Array.from({ length: d }, (_, i) =>
+          field.mul(field.pow(epsilon, j), field.pow(alpha, i)),
+        ),
+      ).flat();
+      const coordinates = subfieldCoordinates(field, d, selectedElement)!;
+      const lowerField = makeField(field.p, d, conwayPolynomial(field.p, d));
+      const lowerElement = coordinates.reduce(
+        (encoded, coefficient, degree) => encoded + coefficient * field.p ** degree,
+        0,
+      );
+      kronecker = {
+        d,
+        repeats,
+        alphaExponent,
+        basisExponents: Array.from({ length: repeats }, (_, j) =>
+          Array.from({ length: d }, (_, i) => j + i * alphaExponent),
+        ).flat(),
+        subfieldBlock: multiplicationMatrix(
+          lowerField,
+          lowerElement,
+          Array.from({ length: d }, (_, degree) => field.p ** degree),
+        ),
+        fullMatrix: multiplicationMatrix(field, selectedElement, basisElements),
+      };
+    }
     return {
       exponent: discreteLog(field, selectedElement),
       ambientPolynomial: field.vector(selectedElement),
+      ambientMatrix: multiplicationMatrix(field, selectedElement, ambientBasis),
+      kronecker,
       subfields: active
         .map((d) => ({
           d,
@@ -903,6 +978,13 @@ export default function FiniteFieldLab() {
                   <MathTex block>
                     {`[${polyValueLatex(selectedInfo.ambientPolynomial, "x")}]\\in\\mathbb F_{${field.p}}[x]/(C_{${field.p},${field.r}})`}
                   </MathTex>
+                  <div className="matrix-view">
+                    <p>Multiplication matrix · ambient power basis</p>
+                    <MathTex block>
+                      {`[m_a]_{(1,\\epsilon,\\ldots,\\epsilon^{${field.r - 1}})}
+                      =${matrixLatex(selectedInfo.ambientMatrix)}`}
+                    </MathTex>
+                  </div>
                   {selectedInfo.subfields.map(({ d, polynomial, coordinates }) => (
                     <div className="subfield-residue" key={d}>
                       <p><MathTex>{`\\mathbb F_{${field.p}^{${d}}}`}</MathTex> residue class</p>
@@ -911,6 +993,36 @@ export default function FiniteFieldLab() {
                       </MathTex>
                     </div>
                   ))}
+                  {selectedInfo.kronecker ? (
+                    <div className="matrix-view kronecker-view">
+                      <p>
+                        Best Kronecker basis · smallest containing subfield{" "}
+                        <MathTex>{`\\mathbb F_{${field.p}^{${selectedInfo.kronecker.d}}}`}</MathTex>
+                      </p>
+                      <MathTex block>
+                        {`\\alpha=\\epsilon^{${selectedInfo.kronecker.alphaExponent}},\\qquad
+                        \\mathcal B=\\big[${selectedInfo.kronecker.basisExponents
+                          .map((exponent) => (exponent === 0 ? "1" : `\\epsilon^{${exponent}}`))
+                          .join(",")}\\big]`}
+                      </MathTex>
+                      <MathTex block>
+                        {`[m_a]_{\\mathcal B}
+                        =${blockDiagonalLatex("A_a", selectedInfo.kronecker.repeats)},
+                        \\qquad A_a=${matrixLatex(selectedInfo.kronecker.subfieldBlock)}`}
+                      </MathTex>
+                      <details>
+                        <summary>Show the expanded block-diagonal matrix</summary>
+                        <MathTex block>
+                          {`[m_a]_{\\mathcal B}=${matrixLatex(selectedInfo.kronecker.fullMatrix)}`}
+                        </MathTex>
+                      </details>
+                    </div>
+                  ) : (
+                    <div className="matrix-view">
+                      <p>Kronecker form</p>
+                      <span>This element lies in no proper subfield of the ambient field.</span>
+                    </div>
+                  )}
                 </>
               ) : (
                 <span>Click a dot to inspect its field identities.</span>

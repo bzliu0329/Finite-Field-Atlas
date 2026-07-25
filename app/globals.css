@@ -244,16 +244,16 @@ h1 {
   position: absolute;
   top: 12px;
   right: 12px;
-  width: min(390px, calc(100% - 24px));
+  width: min(570px, calc(100% - 24px));
   max-height: calc(100% - 62px);
   overflow: auto;
-  padding: 11px 13px;
+  padding: 15px 17px;
   border: 1px solid rgba(255,255,255,.15);
   border-radius: 12px;
   color: rgba(255,255,255,.72);
   background: rgba(7, 20, 16, .84);
   backdrop-filter: blur(10px);
-  font-size: 11px;
+  font-size: 14px;
   pointer-events: none;
 }
 
@@ -266,7 +266,8 @@ h1 {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  margin-bottom: 4px;
+  margin-bottom: 7px;
+  font-size: 13px;
   color: #fff;
   font-weight: 800;
   letter-spacing: .05em;
@@ -286,17 +287,41 @@ h1 {
 }
 
 .element-card p {
-  margin: 8px 0 2px;
+  margin: 11px 0 4px;
   color: rgba(255,255,255,.6);
-  font-size: 10px;
+  font-size: 12px;
   font-weight: 750;
   letter-spacing: .05em;
   text-transform: uppercase;
 }
 
-.element-card .katex { color: white; font-size: .94em; }
+.element-card .katex { color: white; font-size: 1.08em; }
 .element-card .math-block { overflow-x: auto; }
 .subfield-residue { border-top: 1px solid rgba(255,255,255,.1); margin-top: 8px; padding-top: 2px; }
+
+.matrix-view {
+  margin-top: 12px;
+  padding-top: 4px;
+  border-top: 1px solid rgba(255,255,255,.12);
+}
+
+.matrix-view .math-block {
+  padding: 4px 0 7px;
+}
+
+.matrix-view details {
+  margin-top: 7px;
+  padding: 8px 10px;
+  border-radius: 8px;
+  background: rgba(255,255,255,.055);
+}
+
+.matrix-view summary {
+  color: rgba(255,255,255,.76);
+  font-size: 12px;
+  font-weight: 750;
+  cursor: pointer;
+}
 
 .canvas-note {
   position: absolute;
