@@ -348,7 +348,7 @@ h1 {
   color: rgba(255,255,255,.72);
   background: rgba(7, 20, 16, .84);
   backdrop-filter: blur(10px);
-  font-size: 14px;
+  font-size: 17px;
   pointer-events: none;
 }
 
@@ -362,7 +362,7 @@ h1 {
   align-items: center;
   justify-content: space-between;
   margin-bottom: 7px;
-  font-size: 13px;
+  font-size: 16px;
   color: #fff;
   font-weight: 800;
   letter-spacing: .05em;
@@ -384,13 +384,13 @@ h1 {
 .element-card p {
   margin: 11px 0 4px;
   color: rgba(255,255,255,.6);
-  font-size: 12px;
+  font-size: 14px;
   font-weight: 750;
   letter-spacing: .05em;
   text-transform: uppercase;
 }
 
-.element-card .katex { color: white; font-size: 1.08em; }
+.element-card .katex { color: white; font-size: 1.14em; }
 .element-card .math-block { overflow-x: auto; }
 .subfield-residue { border-top: 1px solid rgba(255,255,255,.1); margin-top: 8px; padding-top: 2px; }
 
@@ -413,7 +413,7 @@ h1 {
 
 .matrix-view summary {
   color: rgba(255,255,255,.76);
-  font-size: 12px;
+  font-size: 15px;
   font-weight: 750;
   cursor: pointer;
 }
@@ -434,7 +434,7 @@ h1 {
 .basis-comparisons > details > summary {
   padding: 10px 12px;
   color: rgba(255,255,255,.9);
-  font-size: 13px;
+  font-size: 15px;
   font-weight: 750;
   cursor: pointer;
 }
@@ -483,11 +483,16 @@ h1 {
   order: 1;
   overflow: hidden;
   border-radius: 22px;
+  font-size: 17px;
 }
 
 .inspector-intro {
   padding: 21px 20px 14px;
   border-bottom: 1px solid var(--line);
+}
+
+.inspector-intro .katex {
+  font-size: 1.24em;
 }
 
 .math-block {
@@ -503,7 +508,7 @@ h1 {
   gap: 7px;
   padding: 15px 20px;
   color: var(--muted);
-  font-size: 12px;
+  font-size: 15px;
   font-weight: 750;
 }
 
@@ -535,7 +540,7 @@ h1 {
 }
 
 .latex-chain-options .katex {
-  font-size: 1.12em;
+  font-size: 1.2em;
 }
 
 details { border-top: 1px solid var(--line); }
@@ -544,7 +549,7 @@ summary {
   list-style: none;
   cursor: pointer;
   font-family: Georgia, serif;
-  font-size: 17px;
+  font-size: 21px;
 }
 summary::-webkit-details-marker { display: none; }
 summary::after { content: "+"; float: right; color: var(--green); font-family: Arial, sans-serif; }
@@ -553,13 +558,13 @@ details[open] summary::after { content: "−"; }
 .detail-body {
   padding: 0 20px 20px;
   color: var(--ink);
-  font-size: 13px;
+  font-size: 17px;
 }
 .muted { color: var(--muted); }
 .formula-label {
   margin: 14px 0 2px;
   color: var(--muted);
-  font-size: 11px;
+  font-size: 14px;
   font-weight: 800;
   letter-spacing: .08em;
   text-transform: uppercase;

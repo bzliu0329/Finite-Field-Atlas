@@ -31,7 +31,7 @@ const OPERAND_COLORS = ["#ff4f9a", "#39d9ff", "#b8f34a", "#ff9f43", "#ec6cff", "
 const RESULT_COLOR = "#fff36a";
 const MAX_VISIBLE_SUBFIELDS = 4;
 const MAX_FIELD_SIZE = 2 ** 30;
-const MAX_RENDERED_POINTS = 12000;
+const MAX_RENDERED_POINTS = 2 ** 16;
 
 const BINARY_CONWAY_EXPONENTS: Record<number, number[]> = {
   1: [1, 0],
@@ -791,7 +791,16 @@ function FieldCanvas({
         context.stroke();
       });
 
-      const baseRadius = sampleIds.length > 500 ? 2.1 : sampleIds.length > 150 ? 2.8 : 4;
+      const baseRadius =
+        sampleIds.length > 20000
+          ? 0.7
+          : sampleIds.length > 5000
+            ? 1.1
+            : sampleIds.length > 500
+              ? 2.1
+              : sampleIds.length > 150
+                ? 2.8
+                : 4;
       points.forEach((point, pointIndex) => {
         const id = sampleIds[pointIndex];
         const memberships = highlightedMembers
