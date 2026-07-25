@@ -632,6 +632,13 @@ function SubfieldLattice({
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const degrees = useMemo(() => divisors(r), [r]);
   const maxLevel = Math.max(...degrees.map((d) => primeFactors(d).length), 1);
+  const widestLevel = Math.max(
+    ...Array.from({ length: maxLevel + 1 }, (_, level) =>
+      degrees.filter((d) => primeFactors(d).length === level).length,
+    ),
+    1,
+  );
+  const latticeHeight = Math.max(270, 145 + maxLevel * 112 + Math.max(0, widestLevel - 3) * 18);
   const positions = useMemo(() => {
     const byLevel = new Map<number, number[]>();
     degrees.forEach((d) => {
@@ -719,7 +726,12 @@ function SubfieldLattice({
   };
 
   return (
-    <div className="subfield-lattice" role="group" aria-label="Clickable subfield lattice">
+    <div
+      className="subfield-lattice"
+      role="group"
+      aria-label="Clickable subfield lattice"
+      style={{ height: `${latticeHeight}px` }}
+    >
       <canvas ref={canvasRef} className="lattice-lines" aria-hidden="true" />
       {edges.map(({ lower, upper, degree }) => {
         const from = positions.get(upper)!;
@@ -753,6 +765,12 @@ function SubfieldLattice({
       })}
     </div>
   );
+}
+
+function subfieldGeneratorExponent(p: number, ambientDegree: number, subfieldDegree: number) {
+  const prime = BigInt(p);
+  return ((prime ** BigInt(ambientDegree)) - 1n) /
+    ((prime ** BigInt(subfieldDegree)) - 1n);
 }
 
 function radicalInverse(value: number, base: number) {
@@ -1276,18 +1294,18 @@ export default function FiniteFieldLab() {
         <section className="workspace">
           <aside className="inspector lattice-only-inspector">
             <div className="inspector-intro">
-              <p className="kicker">Exact subfield structure</p>
+              <p className="kicker">Field information</p>
               <MathTex block>{`\\mathbb F_{${latticeOnly.p}^{${latticeOnly.r}}}`}</MathTex>
               <p className="large-field-notice">
-                The element set is beyond safe in-browser arithmetic, so this view focuses on the
-                exact subfield lattice and its saturated chains.
+                This field is too large for the dot canvas. The exact lattice remains interactive,
+                and the selected-chain information is shown below it.
               </p>
             </div>
             <div className="chain-picker">
-              <span>Subfield lattice</span>
+              <span>Choose a subfield chain from the lattice</span>
               <p className="lattice-guidance">
-                Click a node to select a compatible saturated chain. Click a selected branching
-                node to cycle through the other compatible paths.
+                Click any node to choose a saturated chain through that subfield. At a branching
+                node, click again to cycle through the other possible chains.
               </p>
               <SubfieldLattice
                 p={latticeOnly.p}
@@ -1314,6 +1332,42 @@ export default function FiniteFieldLab() {
                 </p>
               </div>
             </details>
+            <section className="lattice-information" aria-label="Additional selected chain information">
+              <h2>Embedding and basis information</h2>
+              <div className="detail-body lattice-information-grid">
+                <div>
+                  <p className="formula-label">Compatible subfield generators</p>
+                  {latticeOnlySelectedChain.slice(1).map((degree) => (
+                    <MathTex key={degree} block>
+                      {`\\epsilon_{${degree}}
+                      =\\epsilon^{\\frac{${latticeOnly.p}^{${latticeOnly.r}}-1}
+                      {${latticeOnly.p}^{${degree}}-1}}
+                      =\\epsilon^{${subfieldGeneratorExponent(
+                        latticeOnly.p,
+                        latticeOnly.r,
+                        degree,
+                      ).toString()}}
+                      \\in\\mathbb F_{${latticeOnly.p}^{${degree}}}`}
+                    </MathTex>
+                  ))}
+                </div>
+                <div>
+                  <p className="formula-label">Kronecker order attached to this chain</p>
+                  <MathTex block>
+                    {latticeOnlySelectedChain
+                      .slice(0, -1)
+                      .map((degree, index) => {
+                        const lower = latticeOnlySelectedChain[index + 1];
+                        return `B_{${degree / lower}}^{(${lower})}`;
+                      })
+                      .join("\\otimes ")}
+                  </MathTex>
+                  <p className="muted">
+                    The chosen lattice path fixes the order of the prime-degree extension factors.
+                  </p>
+                </div>
+              </div>
+            </section>
           </aside>
         </section>
       )}
@@ -1584,7 +1638,7 @@ export default function FiniteFieldLab() {
             )}
           </div>
           <div className="chain-picker">
-            <span>Subfield lattice</span>
+            <span>Choose a subfield chain from the lattice</span>
             <p className="lattice-guidance">
               Click a field node to select a saturated chain passing through it. Click an already
               selected branching node to cycle through compatible paths.
