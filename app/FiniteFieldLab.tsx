@@ -1060,6 +1060,41 @@ function ExplicitComputation({ field }: { field: FieldModel }) {
   );
 }
 
+function PowerSubsets({ field }: { field: FieldModel }) {
+  return (
+    <section className="power-subsets" aria-label="Subfields as subsets of generator powers">
+      <div className="power-subsets-heading">
+        <div>
+          <p className="kicker">Which powers lie in which subfields?</p>
+          <h2>Subfields as power subsets</h2>
+        </div>
+        <MathTex>
+          {`\\mathbb F_{${field.p}^{d}}^{\\times}
+          =\\left\\langle\\epsilon^{(${field.p}^{${field.r}}-1)/(${field.p}^{d}-1)}\\right\\rangle`}
+        </MathTex>
+      </div>
+      <div className="power-subset-list">
+        {divisors(field.r).map((d) => {
+          const step = (field.size - 1) / (field.p ** d - 1);
+          return (
+            <div key={d}>
+              <MathTex block>
+                {`\\mathbb F_{${field.p}^{${d}}}
+                =\\{0\\}\\cup
+                \\{\\epsilon^{${step}k}:0\\leq k\\leq ${field.p ** d - 2}\\}
+                \\subseteq\\mathbb F_{${field.p}^{${field.r}}}`}
+              </MathTex>
+              <span>
+                exponent step {step.toLocaleString()} · {field.p ** d - 1} nonzero powers
+              </span>
+            </div>
+          );
+        })}
+      </div>
+    </section>
+  );
+}
+
 function subfieldGeneratorExponent(p: number, ambientDegree: number, subfieldDegree: number) {
   const prime = BigInt(p);
   return ((prime ** BigInt(ambientDegree)) - 1n) /
@@ -1944,6 +1979,8 @@ export default function FiniteFieldLab() {
               onSelectChain={setChainIndex}
             />
           </div>
+
+          <PowerSubsets field={field} />
 
           <ExplicitComputation field={field} />
 

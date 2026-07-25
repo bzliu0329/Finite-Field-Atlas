@@ -654,6 +654,48 @@ h1 {
   min-width: 0;
 }
 
+.power-subsets {
+  border-top: 1px solid var(--line);
+  background: rgba(255, 254, 249, .78);
+}
+
+.power-subsets-heading {
+  display: flex;
+  align-items: end;
+  justify-content: space-between;
+  gap: 24px;
+  padding: 20px 20px 12px;
+}
+
+.power-subsets-heading h2 {
+  margin: 2px 0 0;
+  font-family: Georgia, serif;
+  font-size: 25px;
+  font-weight: 500;
+}
+
+.power-subset-list {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(390px, 1fr));
+  gap: 8px;
+  padding: 0 20px 20px;
+}
+
+.power-subset-list > div {
+  min-width: 0;
+  border: 1px solid var(--line);
+  border-radius: 11px;
+  padding: 9px 12px;
+  background: white;
+}
+
+.power-subset-list span {
+  display: block;
+  color: var(--muted);
+  font-size: 12px;
+  text-align: center;
+}
+
 .explicit-computation {
   border-top: 1px solid var(--line);
   background: linear-gradient(180deg, rgba(15, 95, 77, .035), transparent 180px);
@@ -841,6 +883,9 @@ details[open] summary::after { content: "−"; }
   .map-controls { align-items: flex-end; flex-direction: column-reverse; }
   .layout-toggle button { padding: 6px 7px; }
   .canvas-shell { min-height: 380px; }
+  .power-subsets-heading { display: block; }
+  .power-subsets-heading > .math-inline { display: block; margin-top: 8px; }
+  .power-subset-list { grid-template-columns: 1fr; }
   .explicit-heading { display: block; }
   .explicit-heading > p { margin-top: 8px; }
   .explicit-controls { grid-template-columns: 1fr; }
