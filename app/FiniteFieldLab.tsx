@@ -6,7 +6,15 @@ import "katex/dist/katex.min.css";
 
 type Poly = number[];
 type Matrix = number[][];
-type Point = { x: number; y: number; vx: number; vy: number; pinned: boolean };
+type Point = {
+  x: number;
+  y: number;
+  tx: number;
+  ty: number;
+  vx: number;
+  vy: number;
+  pinned: boolean;
+};
 type FieldModel = {
   p: number;
   r: number;
@@ -409,12 +417,25 @@ function MathTex({ children, block = false }: { children: string; block?: boolea
   );
 }
 
+function radicalInverse(value: number, base: number) {
+  let result = 0;
+  let fraction = 1 / base;
+  while (value > 0) {
+    result += (value % base) * fraction;
+    value = Math.floor(value / base);
+    fraction /= base;
+  }
+  return result;
+}
+
 function FieldCanvas({
   field,
   active,
+  layoutMode,
 }: {
   field: FieldModel;
   active: number[];
+  layoutMode: "structured" | "ambient";
 }) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const pointsRef = useRef<Point[]>([]);
@@ -432,27 +453,63 @@ function FieldCanvas({
 
   useEffect(() => {
     const count = field.size;
-    const radicalInverse = (value: number, base: number) => {
-      let result = 0;
-      let fraction = 1 / base;
-      while (value > 0) {
-        result += (value % base) * fraction;
-        value = Math.floor(value / base);
-        fraction /= base;
-      }
-      return result;
-    };
     pointsRef.current = Array.from({ length: count }, (_, i) => {
       const index = i + 1;
       return {
         x: 0.02 + radicalInverse(index, 2) * 0.96,
         y: 0.025 + radicalInverse(index, 3) * 0.95,
+        tx: 0.02 + radicalInverse(index, 2) * 0.96,
+        ty: 0.025 + radicalInverse(index, 3) * 0.95,
         vx: 0,
         vy: 0,
         pinned: false,
       };
     });
   }, [field]);
+
+  useEffect(() => {
+    const points = pointsRef.current;
+    if (!points.length || layoutMode !== "structured") return;
+
+    if (active.length === 0) {
+      points.forEach((point) => {
+        point.tx = point.x;
+        point.ty = point.y;
+        point.vx = 0;
+        point.vy = 0;
+      });
+      return;
+    }
+
+    const groups = new Map<string, number[]>();
+    points.forEach((_, id) => {
+      const signature = highlightedMembers.map(({ set }) => (set.has(id) ? "1" : "0")).join("");
+      groups.set(signature, [...(groups.get(signature) ?? []), id]);
+    });
+    const orderedGroups = [...groups.entries()].sort(([a], [b]) => {
+      const membersA = [...a].filter((bit) => bit === "1").length;
+      const membersB = [...b].filter((bit) => bit === "1").length;
+      return membersB - membersA || b.localeCompare(a);
+    });
+    const columns = Math.ceil(Math.sqrt(orderedGroups.length * 1.6));
+    const rows = Math.ceil(orderedGroups.length / columns);
+
+    orderedGroups.forEach(([, members], groupIndex) => {
+      const column = groupIndex % columns;
+      const row = Math.floor(groupIndex / columns);
+      const cellWidth = 0.94 / columns;
+      const cellHeight = 0.92 / rows;
+      const left = 0.03 + column * cellWidth;
+      const top = 0.04 + row * cellHeight;
+      members.forEach((id, memberIndex) => {
+        const sequenceIndex = memberIndex + 1;
+        const point = points[id];
+        point.tx = left + cellWidth * (0.14 + radicalInverse(sequenceIndex, 2) * 0.72);
+        point.ty = top + cellHeight * (0.14 + radicalInverse(sequenceIndex, 3) * 0.72);
+        point.pinned = false;
+      });
+    });
+  }, [active, highlightedMembers, layoutMode]);
 
   useEffect(() => {
     const canvas = canvasRef.current;
@@ -473,7 +530,18 @@ function FieldCanvas({
       const points = pointsRef.current;
       time += 0.006;
       points.forEach((point, i) => {
-        if (dragRef.current !== i && !point.pinned) {
+        if (dragRef.current === i || point.pinned) return;
+        if (layoutMode === "structured") {
+          const dx = point.tx - point.x;
+          const dy = point.ty - point.y;
+          if (Math.abs(dx) > 0.00005 || Math.abs(dy) > 0.00005) {
+            point.x += dx * 0.075;
+            point.y += dy * 0.075;
+          } else {
+            point.x = point.tx;
+            point.y = point.ty;
+          }
+        } else {
           point.vx += Math.sin(time + i * 1.71) * 0.000003;
           point.vy += Math.cos(time * 0.8 + i * 1.37) * 0.000003;
           point.vx *= 0.992;
@@ -534,7 +602,7 @@ function FieldCanvas({
     };
     draw();
     return () => cancelAnimationFrame(animation);
-  }, [field, active, highlightedMembers]);
+  }, [field, active, highlightedMembers, layoutMode]);
 
   const locate = useCallback((event: React.PointerEvent<HTMLCanvasElement>) => {
     const canvas = canvasRef.current;
@@ -586,6 +654,7 @@ export default function FiniteFieldLab() {
     const modulus = conwayPolynomial(2, 6);
     return makeField(2, 6, modulus);
   });
+  const [layoutMode, setLayoutMode] = useState<"structured" | "ambient">("structured");
   const [active, setActive] = useState<number[]>([2]);
   const [chainIndex, setChainIndex] = useState(0);
   const [error, setError] = useState("");
@@ -663,7 +732,25 @@ export default function FiniteFieldLab() {
               <p className="kicker">Element map</p>
               <h2><MathTex>{`\\mathbb F_{${field.p}^{${field.r}}}`}</MathTex></h2>
             </div>
-            <span className="dot-count">{field.size.toLocaleString()} elements</span>
+            <div className="map-controls">
+              <div className="layout-toggle" aria-label="Dot motion mode">
+                <button
+                  className={layoutMode === "structured" ? "active" : ""}
+                  aria-pressed={layoutMode === "structured"}
+                  onClick={() => setLayoutMode("structured")}
+                >
+                  Static structure
+                </button>
+                <button
+                  className={layoutMode === "ambient" ? "active" : ""}
+                  aria-pressed={layoutMode === "ambient"}
+                  onClick={() => setLayoutMode("ambient")}
+                >
+                  Ambient drift
+                </button>
+              </div>
+              <span className="dot-count">{field.size.toLocaleString()} elements</span>
+            </div>
           </div>
           <div className="subfield-buttons">
             {divisors(field.r).map((d) => {
@@ -686,8 +773,12 @@ export default function FiniteFieldLab() {
             })}
           </div>
           <div className="canvas-shell">
-            <FieldCanvas field={field} active={active} />
-            <div className="canvas-note">drag any dot — released dots stay put · connected points share a subfield</div>
+            <FieldCanvas field={field} active={active} layoutMode={layoutMode} />
+            <div className="canvas-note">
+              {layoutMode === "structured"
+                ? "static until a subfield selection changes · released dots stay put"
+                : "ambient drift · released dots stay put"} · connected points share a subfield
+            </div>
           </div>
           <div className="legend">
             {active.length === 0 ? (

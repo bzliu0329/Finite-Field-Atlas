@@ -150,6 +150,37 @@ h1 {
   font-weight: 500;
 }
 
+.map-controls {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+}
+
+.layout-toggle {
+  display: inline-flex;
+  padding: 3px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: #edf0ea;
+}
+
+.layout-toggle button {
+  border: 0;
+  border-radius: 999px;
+  padding: 6px 9px;
+  color: var(--muted);
+  background: transparent;
+  font-size: 11px;
+  font-weight: 750;
+  cursor: pointer;
+}
+
+.layout-toggle button.active {
+  color: white;
+  background: var(--green);
+  box-shadow: 0 2px 8px rgba(15, 95, 77, .18);
+}
+
 .dot-count {
   border: 1px solid var(--line);
   border-radius: 999px;
@@ -309,6 +340,9 @@ details[open] summary::after { content: "−"; }
   main { padding: 14px; }
   .field-builder { grid-template-columns: 1fr 1fr; }
   .field-builder button { grid-column: 1 / -1; }
+  .card-heading { align-items: flex-start; gap: 12px; }
+  .map-controls { align-items: flex-end; flex-direction: column-reverse; }
+  .layout-toggle button { padding: 6px 7px; }
   .canvas-shell { min-height: 380px; }
   .canvas-note { border-radius: 9px; right: 12px; }
 }
