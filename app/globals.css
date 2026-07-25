@@ -117,10 +117,11 @@ h1 {
 }
 
 .workspace {
-  max-width: 1500px;
+  width: 100%;
+  max-width: none;
   margin: 0 auto;
   display: grid;
-  grid-template-columns: minmax(0, 1.42fr) minmax(420px, .88fr);
+  grid-template-columns: minmax(0, 1fr);
   gap: 18px;
   align-items: start;
 }
@@ -132,6 +133,7 @@ h1 {
 }
 
 .visual-card {
+  order: 2;
   overflow: hidden;
   border-radius: 22px;
 }
@@ -478,6 +480,7 @@ h1 {
 .legend .cap { margin-left: auto; opacity: .7; }
 
 .inspector {
+  order: 1;
   overflow: hidden;
   border-radius: 22px;
 }
