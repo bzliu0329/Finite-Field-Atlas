@@ -409,11 +409,28 @@ function multiplicationMatrix(
 }
 
 function blockDiagonalLatex(blockName: string, repeats: number): string {
-  return `\\begin{bmatrix}${Array.from(
+  const columns = Array(repeats).fill("c").join("|");
+  return `\\left[\\begin{array}{${columns}}${Array.from(
     { length: repeats },
     (_, row) =>
       Array.from({ length: repeats }, (_, column) => (row === column ? blockName : "0")).join("&"),
-  ).join("\\\\")}\\end{bmatrix}`;
+  ).join("\\\\\\hline ")}\\end{array}\\right]`;
+}
+
+function partitionedMatrixLatex(matrix: Matrix, blockSize?: number): string {
+  if (!blockSize || blockSize >= matrix.length) return matrixLatex(matrix);
+  const columns = Array.from(
+    { length: matrix.length },
+    (_, column) => `${column > 0 && column % blockSize === 0 ? "|" : ""}c`,
+  ).join("");
+  const rows = matrix.map((row) => row.join("&"));
+  const body = rows
+    .map((row, index) => {
+      if (index === rows.length - 1) return row;
+      return `${row}\\\\${(index + 1) % blockSize === 0 ? "\\hline " : ""}`;
+    })
+    .join("");
+  return `\\left[\\begin{array}{${columns}}${body}\\end{array}\\right]`;
 }
 
 function polyLatex(poly: Poly): string {
@@ -825,11 +842,32 @@ export default function FiniteFieldLab() {
         fullMatrix: multiplicationMatrix(field, selectedElement, basisElements),
       };
     }
+    const comparisonBases = fieldChains.map((chain, index) => {
+      const chainData = chainBasis(field, chain);
+      const basisElements = chainData.exponents.map((exponent) =>
+        field.pow(epsilonId(field), exponent),
+      );
+      const blockSize = [...chain]
+        .filter(
+          (d) =>
+            d < field.r &&
+            field.pow(selectedElement, field.p ** d) === selectedElement,
+        )
+        .sort((a, b) => a - b)[0];
+      return {
+        index,
+        chain,
+        exponents: chainData.exponents,
+        matrix: multiplicationMatrix(field, selectedElement, basisElements),
+        blockSize,
+      };
+    });
     return {
       exponent: discreteLog(field, selectedElement),
       ambientPolynomial: field.vector(selectedElement),
       ambientMatrix: multiplicationMatrix(field, selectedElement, ambientBasis),
       kronecker,
+      comparisonBases,
       subfields: active
         .map((d) => ({
           d,
@@ -838,7 +876,7 @@ export default function FiniteFieldLab() {
         }))
         .filter((entry) => entry.coordinates !== null),
     };
-  }, [field, active, selectedElement]);
+  }, [field, active, selectedElement, fieldChains]);
 
   const construct = () => {
     const p = Number(pInput);
@@ -1011,9 +1049,12 @@ export default function FiniteFieldLab() {
                         \\qquad A_a=${matrixLatex(selectedInfo.kronecker.subfieldBlock)}`}
                       </MathTex>
                       <details>
-                        <summary>Show the expanded block-diagonal matrix</summary>
+                        <summary>Expanded matrix in the best Kronecker basis</summary>
                         <MathTex block>
-                          {`[m_a]_{\\mathcal B}=${matrixLatex(selectedInfo.kronecker.fullMatrix)}`}
+                          {`[m_a]_{\\mathcal B}=${partitionedMatrixLatex(
+                            selectedInfo.kronecker.fullMatrix,
+                            selectedInfo.kronecker.d,
+                          )}`}
                         </MathTex>
                       </details>
                     </div>
@@ -1023,9 +1064,34 @@ export default function FiniteFieldLab() {
                       <span>This element lies in no proper subfield of the ambient field.</span>
                     </div>
                   )}
+                  <div className="basis-comparisons">
+                    <p>All saturated-chain basis representations</p>
+                    {selectedInfo.comparisonBases.map((comparison) => (
+                      <details key={comparison.index}>
+                        <summary>
+                          Chain {comparison.index + 1}:{" "}
+                          {comparison.chain.map((d) => `F${field.p}^${d}`).join(" ⊃ ")}
+                          {comparison.blockSize
+                            ? ` · ${comparison.blockSize}×${comparison.blockSize} blocks`
+                            : ""}
+                        </summary>
+                        <p>Kronecker-ordered basis</p>
+                        <MathTex block>
+                          {`\\mathcal B_{${comparison.index + 1}}=
+                          \\big[${comparison.exponents
+                            .map((exponent) => (exponent === 0 ? "1" : `\\epsilon^{${exponent}}`))
+                            .join(",")}\\big]`}
+                        </MathTex>
+                        <MathTex block>
+                          {`[m_a]_{\\mathcal B_{${comparison.index + 1}}}=
+                          ${partitionedMatrixLatex(comparison.matrix, comparison.blockSize)}`}
+                        </MathTex>
+                      </details>
+                    ))}
+                  </div>
                 </>
               ) : (
-                <span>Click a dot to inspect its field identities.</span>
+                <span>Click a dot to inspect its field identities and compare all matrix bases.</span>
               )}
             </div>
             <div className="canvas-note">
