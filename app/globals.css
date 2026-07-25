@@ -868,6 +868,14 @@ details[open] summary::after { content: "−"; }
   background: white;
 }
 .embedding h3 { margin: 0 0 5px; font-family: Georgia, serif; font-weight: 500; }
+.basis-note {
+  margin: 10px 0 0;
+  padding: 10px 12px;
+  border-left: 3px solid #d4a72c;
+  color: var(--muted);
+  background: #fff9e8;
+  font-size: 14px;
+}
 
 @media (max-width: 1040px) {
   .masthead { grid-template-columns: 1fr; }

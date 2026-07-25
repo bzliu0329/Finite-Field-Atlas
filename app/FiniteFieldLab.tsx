@@ -1014,7 +1014,7 @@ function ExplicitComputation({ field }: { field: FieldModel }) {
                   \\pmod{C_{${field.p},${view.d}}}`}
                 </MathTex>
                 <p className="formula-label">
-                  Matrix operation in the best subfield basis
+                  Matrix operation in the Conway power basis of the subfield
                 </p>
                 <MathTex block>
                   {`\\mathcal B_{${view.d}}=[1,\\omega_{${view.d}},\\ldots,
@@ -1030,11 +1030,18 @@ function ExplicitComputation({ field }: { field: FieldModel }) {
                 </div>
                 <details>
                   <summary>
-                    Expanded block matrices in the ambient field
+                    Expanded block matrices in a subfield-adapted ambient basis
                   </summary>
+                  <MathTex block>
+                    {`\\mathcal E_{${view.d}}=
+                    [1,\\omega_{${view.d}},\\ldots,\\omega_{${view.d}}^{${Math.max(0, view.d - 1)}},
+                    \\epsilon,\\epsilon\\omega_{${view.d}},\\ldots,
+                    \\epsilon^{${Math.max(0, view.repeats - 1)}}
+                    \\omega_{${view.d}}^{${Math.max(0, view.d - 1)}}]`}
+                  </MathTex>
                   <p>
-                    In the corresponding Kronecker basis these are diagonal repetitions of
-                    the subfield matrices.
+                    In this explicitly ordered basis, these are diagonal repetitions of the
+                    Conway-power-basis subfield matrices.
                   </p>
                   <div className="matrix-equation">
                     <MathTex block>
@@ -2027,12 +2034,29 @@ export default function FiniteFieldLab() {
                 const embedded = matPow(epsilonMatrix, exponent, field.p);
                 const block = embedded.slice(0, d).map((row) => row.slice(0, d));
                 const repetitions = field.r / d;
+                const pathBasisExponents = basis.exponents.slice(0, d);
                 return (
                   <div className="embedding" key={d}>
                     <h3><MathTex>{`\\mathbb F_{${field.p}^{${d}}}`}</MathTex></h3>
                     <MathTex block>{`\\omega_{${d}}=\\epsilon^{${exponent}},\\qquad \\operatorname{ord}(\\omega_{${d}})=${field.p ** d - 1}`}</MathTex>
-                    <MathTex block>{`A_{${d}}=\\rho_{${d}}(\\omega_{${d}})=${matrixLatex(block)}`}</MathTex>
-                    <MathTex block>{`G^{${exponent}i}=\\operatorname{diag}(${Array(repetitions).fill(`A_{${d}}^i`).join(",")})\\in M_{${repetitions}}(\\rho_{${d}}(\\mathbb F_{${field.p}^{${d}}}))\\subset M_{${field.r}}(\\mathbb F_{${field.p}})`}</MathTex>
+                    <p className="formula-label">Path-induced Kronecker basis used here</p>
+                    <MathTex block>
+                      {`\\mathcal K_{${d}}^{\\mathrm{path}}=
+                      [${pathBasisExponents
+                        .map((power) => (power === 0 ? "1" : `\\epsilon^{${power}}`))
+                        .join(",")}]`}
+                    </MathTex>
+                    <MathTex block>
+                      {`A_{${d}}^{\\mathrm{path}}
+                      =[m_{\\omega_{${d}}}]_{\\mathcal K_{${d}}^{\\mathrm{path}}}
+                      =${matrixLatex(block)}`}
+                    </MathTex>
+                    <MathTex block>{`G^{${exponent}i}=\\operatorname{diag}(${Array(repetitions).fill(`(A_{${d}}^{\\mathrm{path}})^i`).join(",")})\\in M_{${repetitions}}(\\rho_{${d}}(\\mathbb F_{${field.p}^{${d}}}))\\subset M_{${field.r}}(\\mathbb F_{${field.p}})`}</MathTex>
+                    <p className="basis-note">
+                      This path basis need not equal the Conway power basis{" "}
+                      <MathTex>{`[1,\\omega_{${d}},\\ldots,\\omega_{${d}}^{${Math.max(0, d - 1)}]`}</MathTex>.
+                      The two multiplication matrices are related by change of basis.
+                    </p>
                   </div>
                 );
               })}
