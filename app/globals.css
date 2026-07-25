@@ -198,6 +198,95 @@ h1 {
   padding: 0 22px 15px;
 }
 
+.calculation-toolbar {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding: 0 22px 15px;
+}
+
+.calculation-toolbar button {
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  padding: 7px 10px;
+  color: var(--muted);
+  background: white;
+  font-size: 11px;
+  font-weight: 750;
+  cursor: pointer;
+}
+
+.calculation-toolbar button:disabled {
+  cursor: not-allowed;
+  opacity: .42;
+}
+
+.calculation-mode.active,
+.calculate-button {
+  border-color: var(--green) !important;
+  color: white !important;
+  background: var(--green) !important;
+}
+
+.operation-toggle {
+  display: inline-flex;
+  padding: 3px;
+  border: 1px solid var(--line);
+  border-radius: 9px;
+  background: #edf0ea;
+}
+
+.operation-toggle button {
+  border: 0;
+  padding: 5px 8px;
+  background: transparent;
+}
+
+.operation-toggle button.active {
+  color: white;
+  background: #334b43;
+}
+
+.operand-list {
+  display: flex;
+  align-items: center;
+  flex: 1 1 260px;
+  flex-wrap: wrap;
+  gap: 6px;
+  min-height: 29px;
+}
+
+.operand-list > span:not(.operand-hint),
+.operand-list strong {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  padding: 4px 8px;
+  background: white;
+  font-size: 11px;
+}
+
+.operand-list i {
+  width: 9px;
+  height: 9px;
+  border: 2px solid var(--operand-color);
+  border-radius: 50%;
+}
+
+.operand-list strong {
+  border-color: #c1b800;
+  color: #504d00;
+  background: #fffbd2;
+}
+
+.operand-hint {
+  color: var(--muted);
+  font-size: 11px;
+}
+
 .subfield {
   display: inline-flex;
   align-items: center;

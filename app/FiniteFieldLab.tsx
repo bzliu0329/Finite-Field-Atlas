@@ -27,6 +27,8 @@ type FieldModel = {
 };
 
 const COLORS = ["#ff6b35", "#42d6b8", "#f8c74e", "#a78bfa"];
+const OPERAND_COLORS = ["#ff4f9a", "#39d9ff", "#b8f34a", "#ff9f43", "#ec6cff", "#55efc4"];
+const RESULT_COLOR = "#fff36a";
 const MAX_VISIBLE_SUBFIELDS = 4;
 const MAX_FIELD_SIZE = 4096;
 
@@ -524,12 +526,16 @@ function FieldCanvas({
   active,
   layoutMode,
   selectedElement,
+  operandElements,
+  calculationResult,
   onSelectElement,
 }: {
   field: FieldModel;
   active: number[];
   layoutMode: "structured" | "uniform" | "ambient";
   selectedElement: number | null;
+  operandElements: number[];
+  calculationResult: number | null;
   onSelectElement: (id: number) => void;
 }) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
@@ -550,12 +556,14 @@ function FieldCanvas({
   useEffect(() => {
     const count = field.size;
     pointsRef.current = Array.from({ length: count }, (_, i) => {
-      const index = i + 1;
+      const angle = (2 * Math.PI * i) / count - Math.PI / 2;
+      const x = 0.5 + Math.cos(angle) * 0.275;
+      const y = 0.5 + Math.sin(angle) * 0.44;
       return {
-        x: 0.02 + radicalInverse(index, 2) * 0.96,
-        y: 0.025 + radicalInverse(index, 3) * 0.95,
-        tx: 0.02 + radicalInverse(index, 2) * 0.96,
-        ty: 0.025 + radicalInverse(index, 3) * 0.95,
+        x,
+        y,
+        tx: x,
+        ty: y,
         vx: 0,
         vy: 0,
         pinned: false,
@@ -580,41 +588,30 @@ function FieldCanvas({
     }
     if (layoutMode !== "structured") return;
 
-    if (active.length === 0) {
-      points.forEach((point) => {
-        point.tx = point.x;
-        point.ty = point.y;
-        point.vx = 0;
-        point.vy = 0;
-      });
-      return;
-    }
-
-    const groups = new Map<string, number[]>();
+    const rect = canvasRef.current?.getBoundingClientRect();
+    const aspect = Math.max(1, (rect?.width ?? 800) / Math.max(rect?.height ?? 500, 1));
+    const rings = active
+      .map((d, activeIndex) => ({ d, set: highlightedMembers[activeIndex].set }))
+      .sort((left, right) => left.d - right.d);
+    const groups = new Map<number, number[]>();
     points.forEach((_, id) => {
-      const signature = highlightedMembers.map(({ set }) => (set.has(id) ? "1" : "0")).join("");
-      groups.set(signature, [...(groups.get(signature) ?? []), id]);
+      const ringIndex = rings.findIndex(({ set }) => set.has(id));
+      groups.set(ringIndex, [...(groups.get(ringIndex) ?? []), id]);
     });
-    const orderedGroups = [...groups.entries()].sort(([a], [b]) => {
-      const membersA = [...a].filter((bit) => bit === "1").length;
-      const membersB = [...b].filter((bit) => bit === "1").length;
-      return membersB - membersA || b.localeCompare(a);
-    });
-    const columns = Math.ceil(Math.sqrt(orderedGroups.length * 1.6));
-    const rows = Math.ceil(orderedGroups.length / columns);
 
-    orderedGroups.forEach(([, members], groupIndex) => {
-      const column = groupIndex % columns;
-      const row = Math.floor(groupIndex / columns);
-      const cellWidth = 0.94 / columns;
-      const cellHeight = 0.92 / rows;
-      const left = 0.03 + column * cellWidth;
-      const top = 0.04 + row * cellHeight;
+    groups.forEach((members, ringIndex) => {
+      const radius =
+        ringIndex < 0
+          ? 0.44
+          : rings.length <= 1
+            ? 0.18
+            : 0.12 + (ringIndex * 0.25) / Math.max(rings.length - 1, 1);
+      const phase = ringIndex < 0 ? -Math.PI / 2 : -Math.PI / 2 + ringIndex * 0.17;
       members.forEach((id, memberIndex) => {
-        const sequenceIndex = memberIndex + 1;
+        const angle = phase + (2 * Math.PI * memberIndex) / members.length;
         const point = points[id];
-        point.tx = left + cellWidth * (0.14 + radicalInverse(sequenceIndex, 2) * 0.72);
-        point.ty = top + cellHeight * (0.14 + radicalInverse(sequenceIndex, 3) * 0.72);
+        point.tx = 0.5 + Math.cos(angle) * (radius / aspect);
+        point.ty = 0.5 + Math.sin(angle) * radius;
         point.pinned = false;
       });
     });
@@ -700,6 +697,24 @@ function FieldCanvas({
           context.lineWidth = 2;
           context.stroke();
         }
+        const operandIndex = operandElements.indexOf(id);
+        if (operandIndex >= 0) {
+          context.beginPath();
+          context.arc(point.x * rect.width, point.y * rect.height, baseRadius + 6, 0, Math.PI * 2);
+          context.strokeStyle = OPERAND_COLORS[operandIndex % OPERAND_COLORS.length];
+          context.lineWidth = 2.5;
+          context.stroke();
+        }
+        if (id === calculationResult) {
+          context.save();
+          context.setLineDash([4, 3]);
+          context.beginPath();
+          context.arc(point.x * rect.width, point.y * rect.height, baseRadius + 10, 0, Math.PI * 2);
+          context.strokeStyle = RESULT_COLOR;
+          context.lineWidth = 3;
+          context.stroke();
+          context.restore();
+        }
         memberships.slice(0, -1).forEach(({ layer }, ring) => {
           context.beginPath();
           context.arc(
@@ -718,7 +733,15 @@ function FieldCanvas({
     };
     draw();
     return () => cancelAnimationFrame(animation);
-  }, [field, active, highlightedMembers, layoutMode, selectedElement]);
+  }, [
+    field,
+    active,
+    highlightedMembers,
+    layoutMode,
+    selectedElement,
+    operandElements,
+    calculationResult,
+  ]);
 
   const locate = useCallback((event: React.PointerEvent<HTMLCanvasElement>) => {
     const canvas = canvasRef.current;
@@ -785,6 +808,10 @@ export default function FiniteFieldLab() {
   const [layoutMode, setLayoutMode] = useState<"structured" | "uniform" | "ambient">("structured");
   const [active, setActive] = useState<number[]>([2]);
   const [selectedElement, setSelectedElement] = useState<number | null>(null);
+  const [calculationMode, setCalculationMode] = useState(false);
+  const [operation, setOperation] = useState<"add" | "multiply">("add");
+  const [operandElements, setOperandElements] = useState<number[]>([]);
+  const [calculationResult, setCalculationResult] = useState<number | null>(null);
   const [chainIndex, setChainIndex] = useState(0);
   const [error, setError] = useState("");
   const fieldChains = useMemo(() => chains(field.r), [field]);
@@ -894,6 +921,8 @@ export default function FiniteFieldLab() {
       setField(makeField(p, r, modulus));
       setActive([]);
       setSelectedElement(null);
+      setOperandElements([]);
+      setCalculationResult(null);
       setChainIndex(0);
       setError("");
     } catch (caught) {
@@ -911,6 +940,30 @@ export default function FiniteFieldLab() {
       setError("");
       return [...current, d];
     });
+  };
+
+  const handleElementClick = useCallback(
+    (id: number) => {
+      if (!calculationMode) {
+        setSelectedElement(id);
+        return;
+      }
+      setOperandElements((current) =>
+        current.includes(id) ? current.filter((element) => element !== id) : [...current, id],
+      );
+      setCalculationResult(null);
+    },
+    [calculationMode],
+  );
+
+  const calculateSelection = () => {
+    if (!operandElements.length) return;
+    const result =
+      operation === "add"
+        ? operandElements.reduce((value, element) => field.add(value, element), 0)
+        : operandElements.reduce((value, element) => field.mul(value, element), 1);
+    setCalculationResult(result);
+    setSelectedElement(result);
   };
 
   return (
@@ -992,13 +1045,85 @@ export default function FiniteFieldLab() {
               );
             })}
           </div>
+          <div className="calculation-toolbar">
+            <button
+              className={calculationMode ? "calculation-mode active" : "calculation-mode"}
+              aria-pressed={calculationMode}
+              onClick={() => setCalculationMode((current) => !current)}
+            >
+              {calculationMode ? "Selecting operands" : "Select several elements"}
+            </button>
+            <div className="operation-toggle" aria-label="Finite field operation">
+              <button
+                className={operation === "add" ? "active" : ""}
+                aria-pressed={operation === "add"}
+                onClick={() => setOperation("add")}
+              >
+                Add
+              </button>
+              <button
+                className={operation === "multiply" ? "active" : ""}
+                aria-pressed={operation === "multiply"}
+                onClick={() => setOperation("multiply")}
+              >
+                Multiply
+              </button>
+            </div>
+            <button
+              className="calculate-button"
+              disabled={!operandElements.length}
+              onClick={calculateSelection}
+            >
+              Calculate
+            </button>
+            <button
+              className="clear-operands"
+              disabled={!operandElements.length && calculationResult === null}
+              onClick={() => {
+                setOperandElements([]);
+                setCalculationResult(null);
+              }}
+            >
+              Clear
+            </button>
+            <div className="operand-list">
+              {operandElements.length ? (
+                operandElements.map((element, index) => {
+                  const exponent = discreteLog(field, element);
+                  return (
+                    <span
+                      key={element}
+                      style={{ "--operand-color": OPERAND_COLORS[index % OPERAND_COLORS.length] } as React.CSSProperties}
+                    >
+                      <i />
+                      <MathTex>{exponent === null ? "0" : `\\epsilon^{${exponent}}`}</MathTex>
+                    </span>
+                  );
+                })
+              ) : (
+                <span className="operand-hint">Turn on selection, then click dots.</span>
+              )}
+              {calculationResult !== null && (
+                <strong>
+                  result{" "}
+                  <MathTex>
+                    {discreteLog(field, calculationResult) === null
+                      ? "0"
+                      : `\\epsilon^{${discreteLog(field, calculationResult)}}`}
+                  </MathTex>
+                </strong>
+              )}
+            </div>
+          </div>
           <div className="canvas-shell">
             <FieldCanvas
               field={field}
               active={active}
               layoutMode={layoutMode}
               selectedElement={selectedElement}
-              onSelectElement={setSelectedElement}
+              operandElements={operandElements}
+              calculationResult={calculationResult}
+              onSelectElement={handleElementClick}
             />
             <div className={selectedInfo ? "element-card visible" : "element-card"}>
               {selectedInfo ? (
@@ -1135,9 +1260,22 @@ export default function FiniteFieldLab() {
             <div className="detail-body">
               <MathTex block>{selectedChain.map((d) => `\\mathbb F_{${field.p}^{${d}}}`).join("\\supset")}</MathTex>
               <p className="muted">Prime steps upward: {[...selectedChain].reverse().slice(1).map((d, i) => d / [...selectedChain].reverse()[i]).join(" → ") || "none"}</p>
-              {basis.factors.map(({ q, qPower, exponent }) => (
-                <MathTex key={`${q}-${qPower}`} block>{`B_{${qPower}}=[1,\\omega_{${qPower}},\\ldots,\\omega_{${qPower}}^{${q - 1}}],\\quad \\omega_{${qPower}}=\\epsilon^{${exponent}}`}</MathTex>
-              ))}
+              {basis.factors.map(({ q, qPower, exponent }) => {
+                const entries = q < 3
+                  ? Array.from({ length: q }, (_, power) =>
+                      power === 0
+                        ? "1"
+                        : power === 1
+                          ? `\\omega_{${qPower}}`
+                          : `\\omega_{${qPower}}^{${power}}`,
+                    ).join(",")
+                  : `1,\\omega_{${qPower}},\\ldots,\\omega_{${qPower}}^{${q - 1}}`;
+                return (
+                  <MathTex key={`${q}-${qPower}`} block>
+                    {`B_{${qPower}}=[${entries}],\\quad \\omega_{${qPower}}=\\epsilon^{${exponent}}`}
+                  </MathTex>
+                );
+              })}
               <p className="formula-label">Kronecker order</p>
               <MathTex block>{basis.factors.length ? [...basis.factors].reverse().map(({ qPower }) => `B_{${qPower}}`).join("\\otimes ") : "[1]"}</MathTex>
               <p className="formula-label">Expanded ordered basis</p>
