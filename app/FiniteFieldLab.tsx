@@ -385,6 +385,10 @@ function matMul(a: Matrix, b: Matrix, p: number): Matrix {
   );
 }
 
+function matAdd(a: Matrix, b: Matrix, p: number): Matrix {
+  return a.map((row, i) => row.map((value, j) => mod(value + b[i][j], p)));
+}
+
 function matInv(matrix: Matrix, p: number): Matrix {
   const n = matrix.length;
   const augmented = matrix.map((row, i) => [
@@ -734,11 +738,12 @@ function SubfieldLattice({
     >
       <canvas ref={canvasRef} className="lattice-lines" aria-hidden="true" />
       {edges.map(({ lower, upper, degree }) => {
+        if (!selectedEdges.has(`${upper}:${lower}`)) return null;
         const from = positions.get(upper)!;
         const to = positions.get(lower)!;
         return (
           <span
-            className={selectedEdges.has(`${upper}:${lower}`) ? "lattice-edge-label active" : "lattice-edge-label"}
+            className="lattice-edge-label active"
             key={`${upper}-${lower}`}
             style={{
               left: `${((from.x + to.x) / 2) * 100}%`,
@@ -764,6 +769,294 @@ function SubfieldLattice({
         );
       })}
     </div>
+  );
+}
+
+function ExplicitComputation({ field }: { field: FieldModel }) {
+  const maximumExponent = field.size - 1;
+  const [leftInput, setLeftInput] = useState("1");
+  const [rightInput, setRightInput] = useState("2");
+  const [operation, setOperation] = useState<"add" | "multiply">("add");
+
+  useEffect(() => {
+    setLeftInput("1");
+    setRightInput("2");
+  }, [field]);
+
+  const computation = useMemo(() => {
+    const rawLeft = Number(leftInput);
+    const rawRight = Number(rightInput);
+    if (
+      !Number.isInteger(rawLeft) ||
+      !Number.isInteger(rawRight) ||
+      rawLeft < 0 ||
+      rawRight < 0 ||
+      rawLeft > maximumExponent ||
+      rawRight > maximumExponent
+    ) {
+      return { error: `Enter integers from 0 through ${maximumExponent.toLocaleString()}.` };
+    }
+    const order = field.size - 1;
+    const leftExponent = order === 1 ? 0 : rawLeft % order;
+    const rightExponent = order === 1 ? 0 : rawRight % order;
+    const epsilon = epsilonId(field);
+    const left = field.pow(epsilon, leftExponent);
+    const right = field.pow(epsilon, rightExponent);
+    const result =
+      operation === "add" ? field.add(left, right) : field.mul(left, right);
+    const resultExponent = discreteLog(field, result);
+    const allDegrees = divisors(field.r);
+    const leftMemberships = allDegrees.filter(
+      (d) => field.pow(left, field.p ** d) === left,
+    );
+    const rightMemberships = allDegrees.filter(
+      (d) => field.pow(right, field.p ** d) === right,
+    );
+    const commonDegrees = leftMemberships.filter(
+      (d) => d < field.r && rightMemberships.includes(d),
+    );
+    const ambientBasis = Array.from({ length: field.r }, (_, degree) => field.p ** degree);
+    const ambientLeftMatrix = multiplicationMatrix(field, left, ambientBasis);
+    const ambientRightMatrix = multiplicationMatrix(field, right, ambientBasis);
+    const ambientResultMatrix =
+      operation === "add"
+        ? matAdd(ambientLeftMatrix, ambientRightMatrix, field.p)
+        : matMul(ambientLeftMatrix, ambientRightMatrix, field.p);
+
+    const interpretations = commonDegrees.map((d) => {
+      const factor = (field.size - 1) / (field.p ** d - 1);
+      const lowerField = makeField(field.p, d, conwayPolynomial(field.p, d));
+      const lowerEpsilon = epsilonId(lowerField);
+      const leftPower = leftExponent / factor;
+      const rightPower = rightExponent / factor;
+      const leftLower = lowerField.pow(lowerEpsilon, leftPower);
+      const rightLower = lowerField.pow(lowerEpsilon, rightPower);
+      const resultLower =
+        operation === "add"
+          ? lowerField.add(leftLower, rightLower)
+          : lowerField.mul(leftLower, rightLower);
+      const lowerBasis = Array.from({ length: d }, (_, degree) => field.p ** degree);
+      const leftBlock = multiplicationMatrix(lowerField, leftLower, lowerBasis);
+      const rightBlock = multiplicationMatrix(lowerField, rightLower, lowerBasis);
+      const resultBlock =
+        operation === "add"
+          ? matAdd(leftBlock, rightBlock, field.p)
+          : matMul(leftBlock, rightBlock, field.p);
+      const repeats = field.r / d;
+      const alpha = field.pow(epsilon, factor);
+      const bestAmbientBasis = Array.from({ length: repeats }, (_, outer) =>
+        Array.from({ length: d }, (_, inner) =>
+          field.mul(field.pow(epsilon, outer), field.pow(alpha, inner)),
+        ),
+      ).flat();
+      const ambientLeft = multiplicationMatrix(field, left, bestAmbientBasis);
+      const ambientRight = multiplicationMatrix(field, right, bestAmbientBasis);
+      const ambientResult =
+        operation === "add"
+          ? matAdd(ambientLeft, ambientRight, field.p)
+          : matMul(ambientLeft, ambientRight, field.p);
+      return {
+        d,
+        factor,
+        leftPower,
+        rightPower,
+        lowerField,
+        leftCoordinates: lowerField.vector(leftLower),
+        rightCoordinates: lowerField.vector(rightLower),
+        resultCoordinates: lowerField.vector(resultLower),
+        resultPower: discreteLog(lowerField, resultLower),
+        repeats,
+        leftBlock,
+        rightBlock,
+        resultBlock,
+        ambientLeft,
+        ambientRight,
+        ambientResult,
+      };
+    });
+
+    return {
+      error: "",
+      leftExponent,
+      rightExponent,
+      left,
+      right,
+      result,
+      resultExponent,
+      leftMemberships,
+      rightMemberships,
+      interpretations,
+      ambientLeftMatrix,
+      ambientRightMatrix,
+      ambientResultMatrix,
+    };
+  }, [field, leftInput, rightInput, operation, maximumExponent]);
+
+  const operationSymbol = operation === "add" ? "+" : "\\cdot";
+  const matrixOperationSymbol = operation === "add" ? "+" : "\\cdot";
+  const fieldList = (degrees: number[]) =>
+    degrees.map((d) => `\\mathbb F_{${field.p}^{${d}}}`).join(",\\ ");
+
+  return (
+    <section className="explicit-computation">
+      <div className="explicit-heading">
+        <div>
+          <p className="kicker">Explicit computation</p>
+          <h2>Add or multiply two powers of <MathTex>\epsilon</MathTex></h2>
+        </div>
+        <p>
+          Inputs are exponents. The endpoint {maximumExponent.toLocaleString()} represents
+          the same nonzero element as exponent 0; the element 0 is not a power of
+          <MathTex>\epsilon</MathTex>.
+        </p>
+      </div>
+      <div className="explicit-controls">
+        <label>
+          First exponent
+          <span><MathTex>\epsilon^a</MathTex></span>
+          <input
+            type="number"
+            min={0}
+            max={maximumExponent}
+            value={leftInput}
+            onChange={(event) => setLeftInput(event.target.value)}
+          />
+        </label>
+        <label>
+          Second exponent
+          <span><MathTex>\epsilon^b</MathTex></span>
+          <input
+            type="number"
+            min={0}
+            max={maximumExponent}
+            value={rightInput}
+            onChange={(event) => setRightInput(event.target.value)}
+          />
+        </label>
+        <div className="explicit-operation" aria-label="Choose operation">
+          <button
+            className={operation === "add" ? "active" : ""}
+            onClick={() => setOperation("add")}
+          >
+            Add
+          </button>
+          <button
+            className={operation === "multiply" ? "active" : ""}
+            onClick={() => setOperation("multiply")}
+          >
+            Multiply
+          </button>
+        </div>
+      </div>
+
+      {computation.error ? (
+        <p className="explicit-error">{computation.error}</p>
+      ) : (
+        <div className="explicit-results">
+          <div className="membership-grid">
+            <div>
+              <MathTex block>{`\\epsilon^{${computation.leftExponent}}`}</MathTex>
+              <p>lies in</p>
+              <MathTex block>{fieldList(computation.leftMemberships!)}</MathTex>
+            </div>
+            <div>
+              <MathTex block>{`\\epsilon^{${computation.rightExponent}}`}</MathTex>
+              <p>lies in</p>
+              <MathTex block>{fieldList(computation.rightMemberships!)}</MathTex>
+            </div>
+          </div>
+
+          <details open>
+            <summary>Ambient-field computation</summary>
+            <div className="detail-body computation-detail">
+              <MathTex block>
+                {`\\epsilon^{${computation.leftExponent}}${operationSymbol}
+                \\epsilon^{${computation.rightExponent}}
+                =${computation.result === 0 ? "0" : `\\epsilon^{${computation.resultExponent}}`}`}
+              </MathTex>
+              <MathTex block>
+                {`[${polyValueLatex(field.vector(computation.left!), "\\epsilon")}]
+                ${operationSymbol}
+                [${polyValueLatex(field.vector(computation.right!), "\\epsilon")}]
+                =[${polyValueLatex(field.vector(computation.result!), "\\epsilon")}]
+                \\pmod{C_{${field.p},${field.r}}}`}
+              </MathTex>
+              <p className="formula-label">The same operation as matrices in the ambient power basis</p>
+              <div className="matrix-equation">
+                <MathTex block>
+                  {`${matrixLatex(computation.ambientLeftMatrix!)}
+                  ${matrixOperationSymbol}
+                  ${matrixLatex(computation.ambientRightMatrix!)}
+                  =${matrixLatex(computation.ambientResultMatrix!)}`}
+                </MathTex>
+              </div>
+            </div>
+          </details>
+
+          {computation.interpretations!.map((view) => (
+            <details key={view.d}>
+              <summary>
+                Interpretation inside <MathTex>{`\\mathbb F_{${field.p}^{${view.d}}}`}</MathTex>
+              </summary>
+              <div className="detail-body computation-detail">
+                <MathTex block>
+                  {`\\omega_{${view.d}}=\\epsilon^{${view.factor}},\\qquad
+                  \\epsilon^{${computation.leftExponent}}=\\omega_{${view.d}}^{${view.leftPower}},
+                  \\quad
+                  \\epsilon^{${computation.rightExponent}}=\\omega_{${view.d}}^{${view.rightPower}}`}
+                </MathTex>
+                <MathTex block>
+                  {`[${polyValueLatex(view.leftCoordinates, `\\omega_{${view.d}}`)}]
+                  ${operationSymbol}
+                  [${polyValueLatex(view.rightCoordinates, `\\omega_{${view.d}}`)}]
+                  =[${polyValueLatex(view.resultCoordinates, `\\omega_{${view.d}}`)}]
+                  ${view.resultPower === null ? "" : `=\\omega_{${view.d}}^{${view.resultPower}}`}
+                  \\pmod{C_{${field.p},${view.d}}}`}
+                </MathTex>
+                <p className="formula-label">
+                  Matrix operation in the best subfield basis
+                </p>
+                <MathTex block>
+                  {`\\mathcal B_{${view.d}}=[1,\\omega_{${view.d}},\\ldots,
+                  \\omega_{${view.d}}^{${Math.max(0, view.d - 1)}}]`}
+                </MathTex>
+                <div className="matrix-equation">
+                  <MathTex block>
+                    {`${matrixLatex(view.leftBlock)}
+                    ${matrixOperationSymbol}
+                    ${matrixLatex(view.rightBlock)}
+                    =${matrixLatex(view.resultBlock)}`}
+                  </MathTex>
+                </div>
+                <details>
+                  <summary>
+                    Expanded block matrices in the ambient field
+                  </summary>
+                  <p>
+                    In the corresponding Kronecker basis these are diagonal repetitions of
+                    the subfield matrices.
+                  </p>
+                  <div className="matrix-equation">
+                    <MathTex block>
+                      {`${partitionedMatrixLatex(view.ambientLeft, view.d)}
+                      ${matrixOperationSymbol}
+                      ${partitionedMatrixLatex(view.ambientRight, view.d)}
+                      =${partitionedMatrixLatex(view.ambientResult, view.d)}`}
+                    </MathTex>
+                  </div>
+                </details>
+              </div>
+            </details>
+          ))}
+          {!computation.interpretations!.length && (
+            <p className="no-common-subfield">
+              These two elements share no proper subfield, so their only simultaneous
+              interpretation is the ambient-field computation above.
+            </p>
+          )}
+        </div>
+      )}
+    </section>
   );
 }
 
@@ -1651,6 +1944,8 @@ export default function FiniteFieldLab() {
               onSelectChain={setChainIndex}
             />
           </div>
+
+          <ExplicitComputation field={field} />
 
           <details open>
             <summary>Chain &amp; Kronecker basis</summary>
