@@ -30,7 +30,41 @@ const COLORS = ["#ff6b35", "#42d6b8", "#f8c74e", "#a78bfa"];
 const OPERAND_COLORS = ["#ff4f9a", "#39d9ff", "#b8f34a", "#ff9f43", "#ec6cff", "#55efc4"];
 const RESULT_COLOR = "#fff36a";
 const MAX_VISIBLE_SUBFIELDS = 4;
-const MAX_FIELD_SIZE = 4096;
+const MAX_FIELD_SIZE = 2 ** 30;
+const MAX_RENDERED_POINTS = 12000;
+
+const BINARY_CONWAY_EXPONENTS: Record<number, number[]> = {
+  1: [1, 0],
+  2: [2, 1, 0],
+  3: [3, 1, 0],
+  4: [4, 1, 0],
+  5: [5, 2, 0],
+  6: [6, 4, 3, 1, 0],
+  7: [7, 1, 0],
+  8: [8, 4, 3, 2, 0],
+  9: [9, 4, 0],
+  10: [10, 6, 5, 3, 2, 1, 0],
+  11: [11, 2, 0],
+  12: [12, 7, 6, 5, 3, 1, 0],
+  13: [13, 4, 3, 1, 0],
+  14: [14, 7, 5, 3, 0],
+  15: [15, 5, 4, 2, 0],
+  16: [16, 5, 3, 2, 0],
+  17: [17, 3, 0],
+  18: [18, 12, 10, 1, 0],
+  19: [19, 5, 2, 1, 0],
+  20: [20, 10, 9, 7, 6, 5, 4, 1, 0],
+  21: [21, 6, 5, 2, 0],
+  22: [22, 12, 11, 10, 9, 8, 6, 5, 0],
+  23: [23, 5, 0],
+  24: [24, 16, 15, 14, 13, 10, 9, 7, 5, 3, 0],
+  25: [25, 8, 6, 2, 0],
+  26: [26, 14, 10, 8, 7, 6, 4, 1, 0],
+  27: [27, 12, 10, 9, 7, 5, 3, 2, 0],
+  28: [28, 13, 7, 6, 5, 2, 0],
+  29: [29, 2, 0],
+  30: [30, 17, 16, 13, 11, 7, 5, 3, 2, 1, 0],
+};
 
 const mod = (value: number, p: number) => ((value % p) + p) % p;
 
@@ -227,6 +261,14 @@ function conwayPolynomial(p: number, r: number): Poly {
   const key = `${p}:${r}`;
   const cached = conwayCache.get(key);
   if (cached) return cached;
+  if (p === 2 && BINARY_CONWAY_EXPONENTS[r]) {
+    const polynomial = Array(r + 1).fill(0);
+    BINARY_CONWAY_EXPONENTS[r].forEach((degree) => {
+      polynomial[degree] = 1;
+    });
+    conwayCache.set(key, polynomial);
+    return polynomial;
+  }
   if (r === 1) {
     const order = p - 1;
     const gamma = Array.from({ length: p - 1 }, (_, index) => index + 1).find(
@@ -461,19 +503,44 @@ function polyValueLatex(poly: Poly, variable: string): string {
   return terms.reverse().join("+") || "0";
 }
 
+const discreteLogCache = new WeakMap<FieldModel, Map<number, number | null>>();
+
 function discreteLog(field: FieldModel, element: number): number | null {
   if (element === 0) return null;
-  const epsilon = epsilonId(field);
-  let value = 1;
-  for (let exponent = 0; exponent < field.size - 1; exponent += 1) {
-    if (value === element) return exponent;
-    value = field.mul(value, epsilon);
+  let cache = discreteLogCache.get(field);
+  if (!cache) {
+    cache = new Map();
+    discreteLogCache.set(field, cache);
   }
+  if (cache.has(element)) return cache.get(element) ?? null;
+  const epsilon = epsilonId(field);
+  const order = field.size - 1;
+  if (order === 1) return 0;
+  const step = Math.ceil(Math.sqrt(order));
+  const babySteps = new Map<number, number>();
+  let baby = 1;
+  for (let exponent = 0; exponent < step; exponent += 1) {
+    if (!babySteps.has(baby)) babySteps.set(baby, exponent);
+    baby = field.mul(baby, epsilon);
+  }
+  const giantFactor = field.pow(epsilon, mod(order - (step % order), order));
+  let giant = element;
+  for (let giantIndex = 0; giantIndex <= step; giantIndex += 1) {
+    const babyIndex = babySteps.get(giant);
+    if (babyIndex !== undefined) {
+      const exponent = mod(giantIndex * step + babyIndex, order);
+      cache.set(element, exponent);
+      return exponent;
+    }
+    giant = field.mul(giant, giantFactor);
+  }
+  cache.set(element, null);
   return null;
 }
 
 function subfieldCoordinates(field: FieldModel, d: number, element: number): Poly | null {
   if (field.pow(element, field.p ** d) !== element) return null;
+  if (d === field.r) return field.vector(element);
   const alpha = field.pow(epsilonId(field), (field.size - 1) / (field.p ** d - 1));
   const powers = Array.from({ length: d }, (_, degree) => field.pow(alpha, degree));
   for (let encoded = 0; encoded < field.p ** d; encoded += 1) {
@@ -493,6 +560,45 @@ function subfieldCoordinates(field: FieldModel, d: number, element: number): Pol
     if (value === element) return coefficients;
   }
   return null;
+}
+
+function embeddedSubfieldElement(field: FieldModel, d: number, encoded: number): number {
+  const alpha = field.pow(epsilonId(field), (field.size - 1) / (field.p ** d - 1));
+  let remaining = encoded;
+  let value = 0;
+  let power = 1;
+  for (let degree = 0; degree < d; degree += 1) {
+    const coefficient = remaining % field.p;
+    remaining = Math.floor(remaining / field.p);
+    if (coefficient) value = field.add(value, field.mul(coefficient, power));
+    power = field.mul(power, alpha);
+  }
+  return value;
+}
+
+function sampledFieldElements(field: FieldModel, active: number[]): number[] {
+  if (field.size <= MAX_RENDERED_POINTS) {
+    return Array.from({ length: field.size }, (_, id) => id);
+  }
+  const sample = new Set<number>([0, 1, epsilonId(field)]);
+  const perSubfield = active.length
+    ? Math.max(64, Math.floor((MAX_RENDERED_POINTS * 0.62) / active.length))
+    : 0;
+  active.forEach((d) => {
+    const subfieldSize = field.p ** d;
+    const count = Math.min(subfieldSize, perSubfield);
+    for (let index = 0; index < count; index += 1) {
+      const encoded = Math.floor((index * subfieldSize) / count);
+      sample.add(embeddedSubfieldElement(field, d, encoded));
+    }
+  });
+  for (let index = 0; index < MAX_RENDERED_POINTS && sample.size < MAX_RENDERED_POINTS; index += 1) {
+    sample.add(Math.floor((index * field.size) / MAX_RENDERED_POINTS));
+  }
+  for (let index = 0; index < MAX_RENDERED_POINTS * 4 && sample.size < MAX_RENDERED_POINTS; index += 1) {
+    sample.add((index * 104729) % field.size);
+  }
+  return [...sample].slice(0, MAX_RENDERED_POINTS);
 }
 
 function matrixLatex(matrix: Matrix): string {
@@ -524,6 +630,7 @@ function radicalInverse(value: number, base: number) {
 function FieldCanvas({
   field,
   active,
+  sampleIds,
   layoutMode,
   selectedElement,
   operandElements,
@@ -532,6 +639,7 @@ function FieldCanvas({
 }: {
   field: FieldModel;
   active: number[];
+  sampleIds: number[];
   layoutMode: "structured" | "uniform" | "ambient";
   selectedElement: number | null;
   operandElements: number[];
@@ -545,16 +653,19 @@ function FieldCanvas({
   const highlightedMembers = useMemo(
     () =>
       active.map((d) => {
-        const list = Array.from({ length: field.size }, (_, id) => id).filter(
-          (id) => field.pow(id, field.p ** d) === id,
-        );
-        return { list, set: new Set(list) };
+        const elementIds = sampleIds.filter((id) => field.pow(id, field.p ** d) === id);
+        const set = new Set(elementIds);
+        const list = sampleIds
+          .map((id, pointIndex) => ({ id, pointIndex }))
+          .filter(({ id }) => set.has(id))
+          .map(({ pointIndex }) => pointIndex);
+        return { list, set };
       }),
-    [field, active],
+    [field, active, sampleIds],
   );
 
   useEffect(() => {
-    const count = field.size;
+    const count = sampleIds.length;
     pointsRef.current = Array.from({ length: count }, (_, i) => {
       const angle = (2 * Math.PI * i) / count - Math.PI / 2;
       const x = 0.5 + Math.cos(angle) * 0.275;
@@ -569,7 +680,7 @@ function FieldCanvas({
         pinned: false,
       };
     });
-  }, [field]);
+  }, [field, sampleIds]);
 
   useEffect(() => {
     const points = pointsRef.current;
@@ -594,9 +705,10 @@ function FieldCanvas({
       .map((d, activeIndex) => ({ d, set: highlightedMembers[activeIndex].set }))
       .sort((left, right) => left.d - right.d);
     const groups = new Map<number, number[]>();
-    points.forEach((_, id) => {
-      const ringIndex = rings.findIndex(({ set }) => set.has(id));
-      groups.set(ringIndex, [...(groups.get(ringIndex) ?? []), id]);
+    points.forEach((_, pointIndex) => {
+      const elementId = sampleIds[pointIndex];
+      const ringIndex = rings.findIndex(({ set }) => set.has(elementId));
+      groups.set(ringIndex, [...(groups.get(ringIndex) ?? []), pointIndex]);
     });
 
     groups.forEach((members, ringIndex) => {
@@ -615,7 +727,7 @@ function FieldCanvas({
         point.pinned = false;
       });
     });
-  }, [active, highlightedMembers, layoutMode]);
+  }, [active, highlightedMembers, layoutMode, sampleIds]);
 
   useEffect(() => {
     const canvas = canvasRef.current;
@@ -679,8 +791,9 @@ function FieldCanvas({
         context.stroke();
       });
 
-      const baseRadius = field.size > 500 ? 2.1 : field.size > 150 ? 2.8 : 4;
-      points.forEach((point, id) => {
+      const baseRadius = sampleIds.length > 500 ? 2.1 : sampleIds.length > 150 ? 2.8 : 4;
+      points.forEach((point, pointIndex) => {
+        const id = sampleIds[pointIndex];
         const memberships = highlightedMembers
           .map(({ set }, layer) => ({ set, layer }))
           .filter(({ set }) => set.has(id));
@@ -737,6 +850,7 @@ function FieldCanvas({
     field,
     active,
     highlightedMembers,
+    sampleIds,
     layoutMode,
     selectedElement,
     operandElements,
@@ -779,11 +893,13 @@ function FieldCanvas({
       point.pinned = true;
     } else {
       const start = pointerStartRef.current;
-      if (event.type === "pointerup" && start && !start.moved) onSelectElement(start.id);
+      if (event.type === "pointerup" && start && !start.moved) {
+        onSelectElement(sampleIds[start.id]);
+      }
       dragRef.current = null;
       pointerStartRef.current = null;
     }
-  }, [layoutMode, onSelectElement]);
+  }, [layoutMode, onSelectElement, sampleIds]);
 
   return (
     <canvas
@@ -793,7 +909,7 @@ function FieldCanvas({
       onPointerMove={locate}
       onPointerUp={locate}
       onPointerCancel={locate}
-      aria-label={`${field.size} draggable dots representing the elements of the finite field`}
+      aria-label={`${sampleIds.length} rendered dots representing ${field.size} elements of the finite field`}
     />
   );
 }
@@ -817,6 +933,10 @@ export default function FiniteFieldLab() {
   const fieldChains = useMemo(() => chains(field.r), [field]);
   const selectedChain = fieldChains[Math.min(chainIndex, fieldChains.length - 1)];
   const basis = useMemo(() => chainBasis(field, selectedChain), [field, selectedChain]);
+  const renderedElements = useMemo(
+    () => sampledFieldElements(field, active),
+    [field, active],
+  );
   const epsilonMatrix = useMemo(
     () => generatorMatrix(field, basis.exponents),
     [field, basis.exponents],
@@ -1022,7 +1142,12 @@ export default function FiniteFieldLab() {
                   Ambient drift
                 </button>
               </div>
-              <span className="dot-count">{field.size.toLocaleString()} elements</span>
+              <span className="dot-count">
+                {field.size.toLocaleString()} elements
+                {renderedElements.length < field.size
+                  ? ` · ${renderedElements.length.toLocaleString()} rendered representatives`
+                  : ""}
+              </span>
             </div>
           </div>
           <div className="subfield-buttons">
@@ -1119,6 +1244,7 @@ export default function FiniteFieldLab() {
             <FieldCanvas
               field={field}
               active={active}
+              sampleIds={renderedElements}
               layoutMode={layoutMode}
               selectedElement={selectedElement}
               operandElements={operandElements}
@@ -1244,16 +1370,24 @@ export default function FiniteFieldLab() {
             <p className="kicker">Compatible Conway model</p>
             <MathTex block>{`C_{${field.p},${field.r}}(x)=${polyLatex(field.modulus)},\\qquad \\epsilon=x\\bmod C_{${field.p},${field.r}}`}</MathTex>
           </div>
-          <label className="chain-picker">
-            Subfield chain
-            <select value={chainIndex} onChange={(event) => setChainIndex(Number(event.target.value))}>
+          <div className="chain-picker">
+            <span>Subfield chain</span>
+            <div className="latex-chain-options" role="listbox" aria-label="Subfield chain">
               {fieldChains.map((chain, index) => (
-                <option key={chain.join("-")} value={index}>
-                  {chain.map((d) => `F(${field.p}^${d})`).join(" ⊃ ")}
-                </option>
+                <button
+                  key={chain.join("-")}
+                  role="option"
+                  aria-selected={chainIndex === index}
+                  className={chainIndex === index ? "active" : ""}
+                  onClick={() => setChainIndex(index)}
+                >
+                  <MathTex>
+                    {chain.map((d) => `\\mathbb F_{${field.p}^{${d}}}`).join("\\supset")}
+                  </MathTex>
+                </button>
               ))}
-            </select>
-          </label>
+            </div>
+          </div>
 
           <details open>
             <summary>Chain &amp; Kronecker basis</summary>

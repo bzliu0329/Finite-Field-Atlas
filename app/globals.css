@@ -84,7 +84,7 @@ h1 {
   text-transform: uppercase;
 }
 
-.field-builder input, .chain-picker select {
+.field-builder input {
   width: 100%;
   border: 1px solid var(--line);
   border-radius: 9px;
@@ -94,7 +94,7 @@ h1 {
   outline: none;
 }
 
-.field-builder input:focus, .chain-picker select:focus {
+.field-builder input:focus {
   border-color: var(--green);
   box-shadow: 0 0 0 3px rgba(15, 95, 77, .11);
 }
@@ -505,6 +505,37 @@ h1 {
   color: var(--muted);
   font-size: 12px;
   font-weight: 750;
+}
+
+.chain-picker > span {
+  text-transform: uppercase;
+  letter-spacing: .06em;
+}
+
+.latex-chain-options {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(250px, 1fr));
+  gap: 8px;
+}
+
+.latex-chain-options button {
+  min-width: 0;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  padding: 11px 13px;
+  color: var(--ink);
+  background: white;
+  text-align: left;
+  cursor: pointer;
+}
+
+.latex-chain-options button.active {
+  border-color: var(--green);
+  box-shadow: 0 0 0 3px rgba(15, 95, 77, .11);
+}
+
+.latex-chain-options .katex {
+  font-size: 1.12em;
 }
 
 details { border-top: 1px solid var(--line); }
