@@ -1,0 +1,749 @@
+"use client";
+
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import katex from "katex";
+import "katex/dist/katex.min.css";
+
+type Poly = number[];
+type Matrix = number[][];
+type Point = { x: number; y: number; vx: number; vy: number };
+type FieldModel = {
+  p: number;
+  r: number;
+  size: number;
+  modulus: Poly;
+  add: (a: number, b: number) => number;
+  mul: (a: number, b: number) => number;
+  pow: (a: number, exponent: number) => number;
+  vector: (a: number) => number[];
+};
+
+const COLORS = ["#ff6b35", "#42d6b8", "#f8c74e", "#a78bfa"];
+const MAX_VISIBLE_SUBFIELDS = 4;
+const MAX_FIELD_SIZE = 4096;
+
+const mod = (value: number, p: number) => ((value % p) + p) % p;
+
+function trim(poly: Poly): Poly {
+  const out = [...poly];
+  while (out.length > 1 && out[out.length - 1] === 0) out.pop();
+  return out;
+}
+
+function polySub(a: Poly, b: Poly, p: number): Poly {
+  const n = Math.max(a.length, b.length);
+  return trim(
+    Array.from({ length: n }, (_, i) => mod((a[i] ?? 0) - (b[i] ?? 0), p)),
+  );
+}
+
+function invMod(value: number, p: number): number {
+  for (let candidate = 1; candidate < p; candidate += 1) {
+    if ((value * candidate) % p === 1) return candidate;
+  }
+  throw new Error("Noninvertible coefficient");
+}
+
+function polyDivmod(a: Poly, b: Poly, p: number): [Poly, Poly] {
+  let remainder = trim(a);
+  const divisor = trim(b);
+  const quotient = Array(Math.max(1, remainder.length - divisor.length + 1)).fill(0);
+  const inverseLead = invMod(divisor[divisor.length - 1], p);
+  while (remainder.length >= divisor.length && !(remainder.length === 1 && remainder[0] === 0)) {
+    const shift = remainder.length - divisor.length;
+    const coefficient = mod(remainder[remainder.length - 1] * inverseLead, p);
+    quotient[shift] = coefficient;
+    const subtractor = Array(shift).fill(0).concat(divisor.map((v) => mod(v * coefficient, p)));
+    remainder = polySub(remainder, subtractor, p);
+  }
+  return [trim(quotient), trim(remainder)];
+}
+
+function polyGcd(a: Poly, b: Poly, p: number): Poly {
+  let left = trim(a);
+  let right = trim(b);
+  while (!(right.length === 1 && right[0] === 0)) {
+    const remainder = polyDivmod(left, right, p)[1];
+    left = right;
+    right = remainder;
+  }
+  const inverse = invMod(left[left.length - 1], p);
+  return trim(left.map((v) => mod(v * inverse, p)));
+}
+
+function polyMulMod(a: Poly, b: Poly, modulus: Poly, p: number): Poly {
+  const product = Array(a.length + b.length - 1).fill(0);
+  a.forEach((left, i) =>
+    b.forEach((right, j) => {
+      product[i + j] = mod(product[i + j] + left * right, p);
+    }),
+  );
+  return polyDivmod(product, modulus, p)[1];
+}
+
+function polyPowMod(base: Poly, exponent: number, modulus: Poly, p: number): Poly {
+  let result: Poly = [1];
+  let current = polyDivmod(base, modulus, p)[1];
+  let power = exponent;
+  while (power > 0) {
+    if (power & 1) result = polyMulMod(result, current, modulus, p);
+    current = polyMulMod(current, current, modulus, p);
+    power = Math.floor(power / 2);
+  }
+  return trim(result);
+}
+
+function primeDivisors(number: number): number[] {
+  const result: number[] = [];
+  let remaining = number;
+  for (let candidate = 2; candidate * candidate <= remaining; candidate += 1) {
+    if (remaining % candidate === 0) {
+      result.push(candidate);
+      while (remaining % candidate === 0) remaining /= candidate;
+    }
+  }
+  if (remaining > 1) result.push(remaining);
+  return result;
+}
+
+function isIrreducible(candidate: Poly, p: number): boolean {
+  const degree = candidate.length - 1;
+  const x: Poly = [0, 1];
+  for (const q of primeDivisors(degree)) {
+    const test = polySub(polyPowMod(x, p ** (degree / q), candidate, p), x, p);
+    if (polyGcd(candidate, test, p).length > 1) return false;
+  }
+  return polySub(polyPowMod(x, p ** degree, candidate, p), x, p).every((v) => v === 0);
+}
+
+function factorTuples(p: number, length: number): number[][] {
+  const tuples: number[][] = [];
+  const visit = (prefix: number[]) => {
+    if (prefix.length === length) {
+      tuples.push(prefix);
+      return;
+    }
+    for (let value = 0; value < p; value += 1) visit([...prefix, value]);
+  };
+  visit([]);
+  return tuples;
+}
+
+function conwayKey(coefficients: number[], p: number): number[] {
+  const degree = coefficients.length;
+  return [...coefficients].reverse().map((value, index) => {
+    const coefficientDegree = degree - 1 - index;
+    const signed = (degree - coefficientDegree) % 2 === 0 ? value : -value;
+    return mod(signed, p);
+  });
+}
+
+function lexCompare(left: number[], right: number[]): number {
+  for (let i = 0; i < Math.min(left.length, right.length); i += 1) {
+    if (left[i] !== right[i]) return left[i] - right[i];
+  }
+  return left.length - right.length;
+}
+
+const conwayCache = new Map<string, Poly>();
+
+function integerPowMod(base: number, exponent: number, modulus: number): number {
+  let result = 1;
+  let current = mod(base, modulus);
+  let power = exponent;
+  while (power > 0) {
+    if (power & 1) result = (result * current) % modulus;
+    current = (current * current) % modulus;
+    power = Math.floor(power / 2);
+  }
+  return result;
+}
+
+function makeField(p: number, r: number, modulus: Poly): FieldModel {
+  const size = p ** r;
+  const vector = (id: number) => {
+    const coefficients = Array(r).fill(0);
+    let value = id;
+    for (let i = 0; i < r; i += 1) {
+      coefficients[i] = value % p;
+      value = Math.floor(value / p);
+    }
+    return coefficients;
+  };
+  const encode = (coefficients: number[]) =>
+    coefficients.reduce((sum, coefficient, i) => sum + mod(coefficient, p) * p ** i, 0);
+  const add = (a: number, b: number) =>
+    encode(vector(a).map((coefficient, i) => coefficient + vector(b)[i]));
+  const mul = (a: number, b: number) => {
+    const left = vector(a);
+    const right = vector(b);
+    const product = Array(2 * r - 1).fill(0);
+    left.forEach((x, i) =>
+      right.forEach((y, j) => {
+        product[i + j] = mod(product[i + j] + x * y, p);
+      }),
+    );
+    for (let degree = product.length - 1; degree >= r; degree -= 1) {
+      const coefficient = product[degree];
+      if (!coefficient) continue;
+      for (let j = 0; j < r; j += 1) {
+        product[degree - r + j] = mod(
+          product[degree - r + j] - coefficient * modulus[j],
+          p,
+        );
+      }
+    }
+    return encode(product.slice(0, r));
+  };
+  const pow = (a: number, exponent: number) => {
+    let result = 1;
+    let base = a;
+    let power = exponent;
+    while (power > 0) {
+      if (power & 1) result = mul(result, base);
+      base = mul(base, base);
+      power = Math.floor(power / 2);
+    }
+    return result;
+  };
+  return { p, r, size, modulus, add, mul, pow, vector };
+}
+
+function epsilonId(field: FieldModel): number {
+  return field.r === 1 ? mod(-field.modulus[0], field.p) : field.p;
+}
+
+function conwayPolynomial(p: number, r: number): Poly {
+  const key = `${p}:${r}`;
+  const cached = conwayCache.get(key);
+  if (cached) return cached;
+  if (r === 1) {
+    const order = p - 1;
+    const gamma = Array.from({ length: p - 1 }, (_, index) => index + 1).find(
+      (candidate) =>
+        primeDivisors(order).every(
+          (q) => integerPowMod(candidate, order / q, p) !== 1,
+        ),
+    );
+    if (gamma === undefined) throw new Error(`Could not find C_{${p},1}`);
+    const polynomial = [mod(-gamma, p), 1];
+    conwayCache.set(key, polynomial);
+    return polynomial;
+  }
+  const maximalDivisors = primeDivisors(r).map((q) => r / q);
+  const lower = new Map(maximalDivisors.map((d) => [d, conwayPolynomial(p, d)]));
+  const candidates = factorTuples(p, r).sort((a, b) =>
+    lexCompare(conwayKey(a, p), conwayKey(b, p)),
+  );
+  for (const lowerCoefficients of candidates) {
+    const candidate = [...lowerCoefficients, 1];
+    if (!isIrreducible(candidate, p)) continue;
+    const field = makeField(p, r, candidate);
+    const epsilon = epsilonId(field);
+    const groupOrder = field.size - 1;
+    if (primeDivisors(groupOrder).some((q) => field.pow(epsilon, groupOrder / q) === 1)) continue;
+    let compatible = true;
+    for (const [d, lowerPolynomial] of lower) {
+      const gamma = field.pow(epsilon, groupOrder / (p ** d - 1));
+      let value = 0;
+      for (let i = lowerPolynomial.length - 1; i >= 0; i -= 1) {
+        value = field.add(field.mul(value, gamma), lowerPolynomial[i]);
+      }
+      if (value !== 0) compatible = false;
+    }
+    if (compatible) {
+      conwayCache.set(key, candidate);
+      return candidate;
+    }
+  }
+  throw new Error(`Could not find C_{${p},${r}}`);
+}
+
+function divisors(number: number): number[] {
+  return Array.from({ length: number }, (_, i) => i + 1).filter((d) => number % d === 0);
+}
+
+function primeFactors(number: number): number[] {
+  const factors: number[] = [];
+  let remaining = number;
+  for (let q = 2; q * q <= remaining; q += 1) {
+    while (remaining % q === 0) {
+      factors.push(q);
+      remaining /= q;
+    }
+  }
+  if (remaining > 1) factors.push(remaining);
+  return factors;
+}
+
+function uniqueOrders(number: number): number[][] {
+  const counts = new Map<number, number>();
+  primeFactors(number).forEach((q) => counts.set(q, (counts.get(q) ?? 0) + 1));
+  const length = primeFactors(number).length;
+  const result: number[][] = [];
+  const visit = (prefix: number[]) => {
+    if (prefix.length === length) {
+      result.push(prefix);
+      return;
+    }
+    [...counts.keys()].sort((a, b) => a - b).forEach((q) => {
+      const count = counts.get(q) ?? 0;
+      if (count > 0) {
+        counts.set(q, count - 1);
+        visit([...prefix, q]);
+        counts.set(q, count);
+      }
+    });
+  };
+  visit([]);
+  return result.length ? result : [[]];
+}
+
+function chains(r: number): number[][] {
+  return uniqueOrders(r).map((order) => {
+    const ascending = [1];
+    order.forEach((q) => ascending.push(ascending[ascending.length - 1] * q));
+    return ascending.reverse();
+  });
+}
+
+function chainBasis(field: FieldModel, chain: number[]) {
+  const occurrences = new Map<number, number>();
+  let exponents = [0];
+  const factors: { q: number; qPower: number; exponent: number }[] = [];
+  const ascending = [...chain].reverse();
+  for (let i = 1; i < ascending.length; i += 1) {
+    const q = ascending[i] / ascending[i - 1];
+    const occurrence = (occurrences.get(q) ?? 0) + 1;
+    occurrences.set(q, occurrence);
+    const qPower = q ** occurrence;
+    const exponent = (field.size - 1) / (field.p ** qPower - 1);
+    exponents = Array.from({ length: q }, (_, j) => j * exponent)
+      .flatMap((factorExponent) => exponents.map((old) => (old + factorExponent) % (field.size - 1)));
+    factors.push({ q, qPower, exponent });
+  }
+  return { exponents, factors };
+}
+
+function matMul(a: Matrix, b: Matrix, p: number): Matrix {
+  return a.map((row) =>
+    b[0].map((_, column) =>
+      mod(row.reduce((sum, value, index) => sum + value * b[index][column], 0), p),
+    ),
+  );
+}
+
+function matInv(matrix: Matrix, p: number): Matrix {
+  const n = matrix.length;
+  const augmented = matrix.map((row, i) => [
+    ...row,
+    ...Array.from({ length: n }, (_, j) => (i === j ? 1 : 0)),
+  ]);
+  for (let column = 0; column < n; column += 1) {
+    const pivot = augmented.findIndex((row, i) => i >= column && row[column] !== 0);
+    if (pivot < 0) throw new Error("Basis matrix is singular");
+    [augmented[column], augmented[pivot]] = [augmented[pivot], augmented[column]];
+    const scale = invMod(augmented[column][column], p);
+    augmented[column] = augmented[column].map((v) => mod(v * scale, p));
+    for (let row = 0; row < n; row += 1) {
+      if (row === column) continue;
+      const factor = augmented[row][column];
+      augmented[row] = augmented[row].map((v, j) => mod(v - factor * augmented[column][j], p));
+    }
+  }
+  return augmented.map((row) => row.slice(n));
+}
+
+function matPow(matrix: Matrix, exponent: number, p: number): Matrix {
+  const n = matrix.length;
+  let result = Array.from({ length: n }, (_, i) =>
+    Array.from({ length: n }, (_, j) => (i === j ? 1 : 0)),
+  );
+  let base = matrix;
+  let power = exponent;
+  while (power > 0) {
+    if (power & 1) result = matMul(result, base, p);
+    base = matMul(base, base, p);
+    power = Math.floor(power / 2);
+  }
+  return result;
+}
+
+function generatorMatrix(field: FieldModel, basisExponents: number[]): Matrix {
+  const epsilon = epsilonId(field);
+  const basis = basisExponents.map((exponent) => field.vector(field.pow(epsilon, exponent)));
+  const change = Array.from({ length: field.r }, (_, row) => basis.map((column) => column[row]));
+  const powerMatrix = Array.from({ length: field.r }, (_, row) =>
+    Array.from({ length: field.r }, (_, column) =>
+      field.vector(field.mul(epsilon, field.p ** column))[row],
+    ),
+  );
+  return matMul(matMul(matInv(change, field.p), powerMatrix, field.p), change, field.p);
+}
+
+function polyLatex(poly: Poly): string {
+  const terms = poly
+    .map((coefficient, degree) => ({ coefficient, degree }))
+    .filter(({ coefficient }) => coefficient !== 0)
+    .map(({ coefficient, degree }) => {
+      const c = coefficient === 1 && degree > 0 ? "" : `${coefficient}`;
+      if (degree === 0) return c;
+      if (degree === 1) return `${c}x`;
+      return `${c}x^{${degree}}`;
+    });
+  return terms.reverse().join("+") || "0";
+}
+
+function matrixLatex(matrix: Matrix): string {
+  return `\\begin{bmatrix}${matrix.map((row) => row.join("&")).join("\\\\")}\\end{bmatrix}`;
+}
+
+function MathTex({ children, block = false }: { children: string; block?: boolean }) {
+  return (
+    <span
+      className={block ? "math-block" : "math-inline"}
+      dangerouslySetInnerHTML={{
+        __html: katex.renderToString(children, { displayMode: block, throwOnError: false }),
+      }}
+    />
+  );
+}
+
+function FieldCanvas({
+  field,
+  active,
+}: {
+  field: FieldModel;
+  active: number[];
+}) {
+  const canvasRef = useRef<HTMLCanvasElement>(null);
+  const pointsRef = useRef<Point[]>([]);
+  const dragRef = useRef<number | null>(null);
+  const highlightedMembers = useMemo(
+    () =>
+      active.map((d) => {
+        const list = Array.from({ length: field.size }, (_, id) => id).filter(
+          (id) => field.pow(id, field.p ** d) === id,
+        );
+        return { list, set: new Set(list) };
+      }),
+    [field, active],
+  );
+
+  useEffect(() => {
+    const count = field.size;
+    const golden = Math.PI * (3 - Math.sqrt(5));
+    pointsRef.current = Array.from({ length: count }, (_, i) => {
+      const radius = Math.sqrt((i + 0.5) / count) * 0.43;
+      const angle = i * golden;
+      return {
+        x: 0.5 + Math.cos(angle) * radius,
+        y: 0.5 + Math.sin(angle) * radius,
+        vx: 0,
+        vy: 0,
+      };
+    });
+  }, [field]);
+
+  useEffect(() => {
+    const canvas = canvasRef.current;
+    if (!canvas) return;
+    const context = canvas.getContext("2d");
+    if (!context) return;
+    let animation = 0;
+    let time = 0;
+    const draw = () => {
+      const rect = canvas.getBoundingClientRect();
+      const ratio = Math.min(window.devicePixelRatio || 1, 2);
+      if (canvas.width !== rect.width * ratio || canvas.height !== rect.height * ratio) {
+        canvas.width = rect.width * ratio;
+        canvas.height = rect.height * ratio;
+      }
+      context.setTransform(ratio, 0, 0, ratio, 0, 0);
+      context.clearRect(0, 0, rect.width, rect.height);
+      const points = pointsRef.current;
+      time += 0.006;
+      points.forEach((point, i) => {
+        if (dragRef.current !== i) {
+          point.vx += Math.sin(time + i * 1.71) * 0.000003;
+          point.vy += Math.cos(time * 0.8 + i * 1.37) * 0.000003;
+          point.vx += (0.5 - point.x) * 0.00008;
+          point.vy += (0.5 - point.y) * 0.00008;
+          point.vx *= 0.985;
+          point.vy *= 0.985;
+          point.x = Math.max(0.025, Math.min(0.975, point.x + point.vx));
+          point.y = Math.max(0.035, Math.min(0.965, point.y + point.vy));
+        }
+      });
+
+      highlightedMembers.forEach(({ list: members }, layer) => {
+        context.strokeStyle = `${COLORS[layer]}70`;
+        context.lineWidth = 0.8;
+        context.beginPath();
+        members.forEach((id, index) => {
+          const next = members[(index + 1) % members.length];
+          const a = points[id];
+          const b = points[next];
+          context.moveTo(a.x * rect.width, a.y * rect.height);
+          context.lineTo(b.x * rect.width, b.y * rect.height);
+        });
+        context.stroke();
+      });
+
+      const baseRadius = field.size > 500 ? 2.1 : field.size > 150 ? 2.8 : 4;
+      points.forEach((point, id) => {
+        const memberships = highlightedMembers
+          .map(({ set }, layer) => ({ set, layer }))
+          .filter(({ set }) => set.has(id));
+        context.beginPath();
+        context.arc(point.x * rect.width, point.y * rect.height, baseRadius, 0, Math.PI * 2);
+        context.fillStyle = memberships.length
+          ? COLORS[memberships[memberships.length - 1].layer]
+          : "#b9c3cb";
+        context.fill();
+        memberships.slice(0, -1).forEach(({ layer }, ring) => {
+          context.beginPath();
+          context.arc(
+            point.x * rect.width,
+            point.y * rect.height,
+            baseRadius + 2 + ring * 1.7,
+            0,
+            Math.PI * 2,
+          );
+          context.strokeStyle = COLORS[layer];
+          context.lineWidth = 1.2;
+          context.stroke();
+        });
+      });
+      animation = requestAnimationFrame(draw);
+    };
+    draw();
+    return () => cancelAnimationFrame(animation);
+  }, [field, active, highlightedMembers]);
+
+  const locate = useCallback((event: React.PointerEvent<HTMLCanvasElement>) => {
+    const canvas = canvasRef.current;
+    if (!canvas) return;
+    const rect = canvas.getBoundingClientRect();
+    const x = (event.clientX - rect.left) / rect.width;
+    const y = (event.clientY - rect.top) / rect.height;
+    if (event.type === "pointerdown") {
+      let nearest = -1;
+      let distance = 0.03;
+      pointsRef.current.forEach((point, i) => {
+        const candidate = Math.hypot(point.x - x, point.y - y);
+        if (candidate < distance) {
+          nearest = i;
+          distance = candidate;
+        }
+      });
+      dragRef.current = nearest >= 0 ? nearest : null;
+      if (nearest >= 0) event.currentTarget.setPointerCapture(event.pointerId);
+    } else if (event.type === "pointermove" && dragRef.current !== null) {
+      const point = pointsRef.current[dragRef.current];
+      point.x = x;
+      point.y = y;
+      point.vx = 0;
+      point.vy = 0;
+    } else {
+      dragRef.current = null;
+    }
+  }, []);
+
+  return (
+    <canvas
+      ref={canvasRef}
+      className="field-canvas"
+      onPointerDown={locate}
+      onPointerMove={locate}
+      onPointerUp={locate}
+      onPointerCancel={locate}
+      aria-label={`${field.size} draggable dots representing the elements of the finite field`}
+    />
+  );
+}
+
+export default function FiniteFieldLab() {
+  const [pInput, setPInput] = useState("2");
+  const [rInput, setRInput] = useState("6");
+  const [field, setField] = useState<FieldModel>(() => {
+    const modulus = conwayPolynomial(2, 6);
+    return makeField(2, 6, modulus);
+  });
+  const [active, setActive] = useState<number[]>([2]);
+  const [chainIndex, setChainIndex] = useState(0);
+  const [error, setError] = useState("");
+  const fieldChains = useMemo(() => chains(field.r), [field]);
+  const selectedChain = fieldChains[Math.min(chainIndex, fieldChains.length - 1)];
+  const basis = useMemo(() => chainBasis(field, selectedChain), [field, selectedChain]);
+  const epsilonMatrix = useMemo(
+    () => generatorMatrix(field, basis.exponents),
+    [field, basis.exponents],
+  );
+
+  const construct = () => {
+    const p = Number(pInput);
+    const r = Number(rInput);
+    if (!Number.isInteger(p) || !Number.isInteger(r) || r < 1 || !primeDivisors(p).includes(p)) {
+      setError("Choose a prime p and a positive integer r.");
+      return;
+    }
+    if (p ** r > MAX_FIELD_SIZE) {
+      setError(`This interactive view supports at most ${MAX_FIELD_SIZE.toLocaleString()} dots.`);
+      return;
+    }
+    try {
+      const modulus = conwayPolynomial(p, r);
+      setField(makeField(p, r, modulus));
+      setActive([]);
+      setChainIndex(0);
+      setError("");
+    } catch (caught) {
+      setError(caught instanceof Error ? caught.message : "Construction failed.");
+    }
+  };
+
+  const toggleSubfield = (d: number) => {
+    setActive((current) => {
+      if (current.includes(d)) return current.filter((value) => value !== d);
+      if (current.length >= MAX_VISIBLE_SUBFIELDS) {
+        setError(`Show at most ${MAX_VISIBLE_SUBFIELDS} subfields at once.`);
+        return current;
+      }
+      setError("");
+      return [...current, d];
+    });
+  };
+
+  return (
+    <main>
+      <header className="masthead">
+        <div>
+          <p className="eyebrow">Interactive algebra laboratory</p>
+          <h1>Finite Field Atlas</h1>
+          <p className="lede">
+            Every dot is an element. Every color is an actual subfield.
+            Drag the points, compare chains, and watch compatible generators become block matrices.
+          </p>
+        </div>
+        <div className="field-builder">
+          <label>
+            prime <MathTex>p</MathTex>
+            <input value={pInput} onChange={(event) => setPInput(event.target.value)} inputMode="numeric" />
+          </label>
+          <label>
+            exponent <MathTex>r</MathTex>
+            <input value={rInput} onChange={(event) => setRInput(event.target.value)} inputMode="numeric" />
+          </label>
+          <button onClick={construct}>Build field</button>
+          {error && <p className="error" role="alert">{error}</p>}
+        </div>
+      </header>
+
+      <section className="workspace">
+        <article className="visual-card">
+          <div className="card-heading">
+            <div>
+              <p className="kicker">Element map</p>
+              <h2><MathTex>{`\\mathbb F_{${field.p}^{${field.r}}}`}</MathTex></h2>
+            </div>
+            <span className="dot-count">{field.size.toLocaleString()} elements</span>
+          </div>
+          <div className="subfield-buttons">
+            {divisors(field.r).map((d) => {
+              const selected = active.includes(d);
+              const color = selected ? COLORS[active.indexOf(d)] : undefined;
+              return (
+                <button
+                  key={d}
+                  data-testid={`subfield-${d}`}
+                  aria-label={`Visualize F ${field.p} to the ${d}`}
+                  aria-pressed={selected}
+                  className={selected ? "subfield active" : "subfield"}
+                  style={color ? { "--subfield-color": color } as React.CSSProperties : undefined}
+                  onClick={() => toggleSubfield(d)}
+                >
+                  <span className="swatch" />
+                  Visualize <MathTex>{`\\mathbb F_{${field.p}^{${d}}}`}</MathTex>
+                </button>
+              );
+            })}
+          </div>
+          <div className="canvas-shell">
+            <FieldCanvas field={field} active={active} />
+            <div className="canvas-note">drag any dot · colors may overlap · connected points share a subfield</div>
+          </div>
+          <div className="legend">
+            {active.length === 0 ? (
+              <span>Select a subfield above to reveal it.</span>
+            ) : (
+              active.map((d, index) => (
+                <span key={d}><i style={{ background: COLORS[index] }} /> <MathTex>{`\\mathbb F_{${field.p}^{${d}}}`}</MathTex> · {field.p ** d} points</span>
+              ))
+            )}
+            <span className="cap">maximum {MAX_VISIBLE_SUBFIELDS} colors</span>
+          </div>
+        </article>
+
+        <aside className="inspector">
+          <div className="inspector-intro">
+            <p className="kicker">Compatible Conway model</p>
+            <MathTex block>{`C_{${field.p},${field.r}}(x)=${polyLatex(field.modulus)},\\qquad \\epsilon=x\\bmod C_{${field.p},${field.r}}`}</MathTex>
+          </div>
+          <label className="chain-picker">
+            Subfield chain
+            <select value={chainIndex} onChange={(event) => setChainIndex(Number(event.target.value))}>
+              {fieldChains.map((chain, index) => (
+                <option key={chain.join("-")} value={index}>
+                  {chain.map((d) => `F(${field.p}^${d})`).join(" ⊃ ")}
+                </option>
+              ))}
+            </select>
+          </label>
+
+          <details open>
+            <summary>Chain &amp; Kronecker basis</summary>
+            <div className="detail-body">
+              <MathTex block>{selectedChain.map((d) => `\\mathbb F_{${field.p}^{${d}}}`).join("\\supset")}</MathTex>
+              <p className="muted">Prime steps upward: {[...selectedChain].reverse().slice(1).map((d, i) => d / [...selectedChain].reverse()[i]).join(" → ") || "none"}</p>
+              {basis.factors.map(({ q, qPower, exponent }) => (
+                <MathTex key={`${q}-${qPower}`} block>{`B_{${qPower}}=[1,\\omega_{${qPower}},\\ldots,\\omega_{${qPower}}^{${q - 1}}],\\quad \\omega_{${qPower}}=\\epsilon^{${exponent}}`}</MathTex>
+              ))}
+              <p className="formula-label">Kronecker order</p>
+              <MathTex block>{basis.factors.length ? [...basis.factors].reverse().map(({ qPower }) => `B_{${qPower}}`).join("\\otimes ") : "[1]"}</MathTex>
+              <p className="formula-label">Expanded ordered basis</p>
+              <MathTex block>{`[${basis.exponents.map((e) => (e === 0 ? "1" : `\\epsilon^{${e}}`)).join(",")} ]`}</MathTex>
+            </div>
+          </details>
+
+          <details>
+            <summary>Matrix of <MathTex>\epsilon</MathTex></summary>
+            <div className="detail-body matrix-scroll">
+              <MathTex block>{`G=\\rho_{\\text{chain}}(\\epsilon)=${matrixLatex(epsilonMatrix)}`}</MathTex>
+            </div>
+          </details>
+
+          <details>
+            <summary>Subfield generators &amp; embeddings</summary>
+            <div className="detail-body">
+              {selectedChain.map((d) => {
+                const exponent = (field.size - 1) / (field.p ** d - 1);
+                const embedded = matPow(epsilonMatrix, exponent, field.p);
+                const block = embedded.slice(0, d).map((row) => row.slice(0, d));
+                const repetitions = field.r / d;
+                return (
+                  <div className="embedding" key={d}>
+                    <h3><MathTex>{`\\mathbb F_{${field.p}^{${d}}}`}</MathTex></h3>
+                    <MathTex block>{`\\omega_{${d}}=\\epsilon^{${exponent}},\\qquad \\operatorname{ord}(\\omega_{${d}})=${field.p ** d - 1}`}</MathTex>
+                    <MathTex block>{`A_{${d}}=\\rho_{${d}}(\\omega_{${d}})=${matrixLatex(block)}`}</MathTex>
+                    <MathTex block>{`G^{${exponent}i}=\\operatorname{diag}(${Array(repetitions).fill(`A_{${d}}^i`).join(",")})\\in M_{${repetitions}}(\\rho_{${d}}(\\mathbb F_{${field.p}^{${d}}}))\\subset M_{${field.r}}(\\mathbb F_{${field.p}})`}</MathTex>
+                  </div>
+                );
+              })}
+            </div>
+          </details>
+        </aside>
+      </section>
+    </main>
+  );
+}
