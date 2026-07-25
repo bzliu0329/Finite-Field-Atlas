@@ -6,7 +6,7 @@ import "katex/dist/katex.min.css";
 
 type Poly = number[];
 type Matrix = number[][];
-type Point = { x: number; y: number; vx: number; vy: number };
+type Point = { x: number; y: number; vx: number; vy: number; pinned: boolean };
 type FieldModel = {
   p: number;
   r: number;
@@ -432,15 +432,24 @@ function FieldCanvas({
 
   useEffect(() => {
     const count = field.size;
-    const golden = Math.PI * (3 - Math.sqrt(5));
+    const radicalInverse = (value: number, base: number) => {
+      let result = 0;
+      let fraction = 1 / base;
+      while (value > 0) {
+        result += (value % base) * fraction;
+        value = Math.floor(value / base);
+        fraction /= base;
+      }
+      return result;
+    };
     pointsRef.current = Array.from({ length: count }, (_, i) => {
-      const radius = Math.sqrt((i + 0.5) / count) * 0.43;
-      const angle = i * golden;
+      const index = i + 1;
       return {
-        x: 0.5 + Math.cos(angle) * radius,
-        y: 0.5 + Math.sin(angle) * radius,
+        x: 0.02 + radicalInverse(index, 2) * 0.96,
+        y: 0.025 + radicalInverse(index, 3) * 0.95,
         vx: 0,
         vy: 0,
+        pinned: false,
       };
     });
   }, [field]);
@@ -464,15 +473,21 @@ function FieldCanvas({
       const points = pointsRef.current;
       time += 0.006;
       points.forEach((point, i) => {
-        if (dragRef.current !== i) {
+        if (dragRef.current !== i && !point.pinned) {
           point.vx += Math.sin(time + i * 1.71) * 0.000003;
           point.vy += Math.cos(time * 0.8 + i * 1.37) * 0.000003;
-          point.vx += (0.5 - point.x) * 0.00008;
-          point.vy += (0.5 - point.y) * 0.00008;
-          point.vx *= 0.985;
-          point.vy *= 0.985;
-          point.x = Math.max(0.025, Math.min(0.975, point.x + point.vx));
-          point.y = Math.max(0.035, Math.min(0.965, point.y + point.vy));
+          point.vx *= 0.992;
+          point.vy *= 0.992;
+          point.x += point.vx;
+          point.y += point.vy;
+          if (point.x < 0.015 || point.x > 0.985) {
+            point.x = Math.max(0.015, Math.min(0.985, point.x));
+            point.vx *= -0.75;
+          }
+          if (point.y < 0.02 || point.y > 0.98) {
+            point.y = Math.max(0.02, Math.min(0.98, point.y));
+            point.vy *= -0.75;
+          }
         }
       });
 
@@ -541,10 +556,11 @@ function FieldCanvas({
       if (nearest >= 0) event.currentTarget.setPointerCapture(event.pointerId);
     } else if (event.type === "pointermove" && dragRef.current !== null) {
       const point = pointsRef.current[dragRef.current];
-      point.x = x;
-      point.y = y;
+      point.x = Math.max(0.015, Math.min(0.985, x));
+      point.y = Math.max(0.02, Math.min(0.98, y));
       point.vx = 0;
       point.vy = 0;
+      point.pinned = true;
     } else {
       dragRef.current = null;
     }
@@ -671,7 +687,7 @@ export default function FiniteFieldLab() {
           </div>
           <div className="canvas-shell">
             <FieldCanvas field={field} active={active} />
-            <div className="canvas-note">drag any dot · colors may overlap · connected points share a subfield</div>
+            <div className="canvas-note">drag any dot — released dots stay put · connected points share a subfield</div>
           </div>
           <div className="legend">
             {active.length === 0 ? (
