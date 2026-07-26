@@ -2606,8 +2606,14 @@ export default function FiniteFieldLab() {
               </span>
             </summary>
             <div className="info-zone-body">
-              <ResidueClassComputation field={field} />
-              <ExplicitComputation field={field} />
+              <details className="computation-tool" open>
+                <summary>Compute using polynomials</summary>
+                <ResidueClassComputation field={field} />
+              </details>
+              <details className="computation-tool" open>
+                <summary>Compute using powers</summary>
+                <ExplicitComputation field={field} />
+              </details>
             </div>
           </details>
         </aside>
