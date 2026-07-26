@@ -377,6 +377,25 @@ function chainBasis(field: FieldModel, chain: number[]) {
   return { exponents, factors };
 }
 
+function symbolicChainFactors(p: number, r: number, chain: number[]) {
+  const occurrences = new Map<number, number>();
+  const ascending = [...chain].reverse();
+  return ascending.slice(1).map((degree, index) => {
+    const lowerDegree = ascending[index];
+    const q = degree / lowerDegree;
+    const occurrence = (occurrences.get(q) ?? 0) + 1;
+    occurrences.set(q, occurrence);
+    const qPower = q ** occurrence;
+    return {
+      degree,
+      lowerDegree,
+      q,
+      qPower,
+      exponent: subfieldGeneratorExponent(p, r, qPower),
+    };
+  });
+}
+
 function matMul(a: Matrix, b: Matrix, p: number): Matrix {
   return a.map((row) =>
     b[0].map((_, column) =>
@@ -1125,6 +1144,44 @@ function subfieldGeneratorExponent(p: number, ambientDegree: number, subfieldDeg
     ((prime ** BigInt(subfieldDegree)) - 1n);
 }
 
+function SymbolicPowerSubsets({ p, r }: { p: number; r: number }) {
+  return (
+    <section className="power-subsets" aria-label="Subfields as subsets of generator powers">
+      <div className="power-subsets-heading">
+        <div>
+          <p className="kicker">Which powers lie in which subfields?</p>
+          <h2>Subfields as power subsets</h2>
+        </div>
+        <MathTex>{`s_d=\\frac{p^r-1}{p^d-1}`}</MathTex>
+      </div>
+      <p className="power-subsets-explanation">
+        These descriptions are exact for every prime and exponent. The nonzero elements of each
+        subfield are precisely the ambient generator powers whose exponents are multiples of{" "}
+        <MathTex>{`s_d`}</MathTex>.
+      </p>
+      <div className="power-subset-list">
+        {divisors(r).map((d) => {
+          const step = subfieldGeneratorExponent(p, r, d);
+          const order = BigInt(p) ** BigInt(d) - 1n;
+          return (
+            <article key={d}>
+              <div className="power-subset-name">
+                <h3><MathTex>{`\\mathbb F_{${p}^{${d}}}`}</MathTex></h3>
+                <span>{order.toString()} nonzero powers</span>
+              </div>
+              <div className="power-subset-formulas">
+                <MathTex block>{`\\omega_{${d}}=\\epsilon^{${step.toString()}},\\qquad \\operatorname{ord}(\\omega_{${d}})=${order.toString()}`}</MathTex>
+                <MathTex block>{`\\mathbb F_{${p}^{${d}}}=\\{0\\}\\cup\\{\\epsilon^{${step.toString()}k}:0\\leq k<${order.toString()}\\}\\subseteq\\mathbb F_{${p}^{${r}}}`}</MathTex>
+              </div>
+              <p className="power-subset-note">exponent step {step.toString()}</p>
+            </article>
+          );
+        })}
+      </div>
+    </section>
+  );
+}
+
 function radicalInverse(value: number, base: number) {
   let result = 0;
   let fraction = 1 / base;
@@ -1455,6 +1512,13 @@ export default function FiniteFieldLab() {
   );
   const latticeOnlySelectedChain =
     latticeOnlyChains[Math.min(chainIndex, latticeOnlyChains.length - 1)];
+  const latticeOnlyFactors = useMemo(
+    () =>
+      latticeOnly
+        ? symbolicChainFactors(latticeOnly.p, latticeOnly.r, latticeOnlySelectedChain)
+        : [],
+    [latticeOnly, latticeOnlySelectedChain],
+  );
   const largeFieldMode = field.size > MAX_RENDERED_POINTS;
   const fieldChains = useMemo(() => chains(field.r), [field]);
   const selectedChain = fieldChains[Math.min(chainIndex, fieldChains.length - 1)];
@@ -1649,8 +1713,8 @@ export default function FiniteFieldLab() {
               <p className="kicker">Field information</p>
               <MathTex block>{`\\mathbb F_{${latticeOnly.p}^{${latticeOnly.r}}}`}</MathTex>
               <p className="large-field-notice">
-                This field is too large for the dot canvas. The exact lattice remains interactive,
-                and the selected-chain information is shown below it.
+                The element canvas is omitted for this field, but the exact lattice, generator-power
+                descriptions, chain bases, and embedding formulas remain available below.
               </p>
             </div>
             <div className="chain-picker">
@@ -1667,6 +1731,7 @@ export default function FiniteFieldLab() {
                 onSelectChain={setChainIndex}
               />
             </div>
+            <SymbolicPowerSubsets p={latticeOnly.p} r={latticeOnly.r} />
             <details open>
               <summary>Selected saturated chain</summary>
               <div className="detail-body">
@@ -1684,6 +1749,96 @@ export default function FiniteFieldLab() {
                 </p>
               </div>
             </details>
+            <details open>
+              <summary className="summary-stack">
+                <span>Chain &amp; Kronecker Basis</span>
+                <small>
+                  Corresponding subfield chain using the selected lattice path from{" "}
+                  <MathTex>{`\\mathbb F_{${latticeOnly.p}}`}</MathTex> to{" "}
+                  <MathTex>{`\\mathbb F_{${latticeOnly.p}^{${latticeOnly.r}}}`}</MathTex>
+                </small>
+              </summary>
+              <div className="detail-body">
+                <MathTex block>
+                  {[...latticeOnlySelectedChain].reverse()
+                    .map((d) => `\\mathbb F_{${latticeOnly.p}^{${d}}}`)
+                    .join("\\subset")}
+                </MathTex>
+                <p className="muted">
+                  Prime steps upward: {latticeOnlyFactors.map(({ q }) => q).join(" → ") || "none"}
+                </p>
+                {latticeOnlyFactors.map(({ q, qPower, exponent }) => {
+                  const entries = q < 3
+                    ? Array.from({ length: q }, (_, power) =>
+                        power === 0 ? "1" : `\\omega_{${qPower}}^{${power}}`,
+                      ).join(",")
+                    : `1,\\omega_{${qPower}},\\ldots,\\omega_{${qPower}}^{${q - 1}}`;
+                  return (
+                    <div className="basis-factor" key={`${q}-${qPower}`}>
+                      <MathTex block>{`B_{${qPower}}=[${entries}],\\qquad \\omega_{${qPower}}=\\epsilon^{${exponent.toString()}}`}</MathTex>
+                      <MathTex block>{`B_{${qPower}}\\text{ is a basis of }\\mathbb F_{${latticeOnly.p}^{${qPower}}}\\text{ over }\\mathbb F_{${latticeOnly.p}^{${qPower / q}}}.`}</MathTex>
+                    </div>
+                  );
+                })}
+                <p className="formula-label">Kronecker order</p>
+                <MathTex block>
+                  {latticeOnlyFactors.length
+                    ? [...latticeOnlyFactors].reverse().map(({ qPower }) => `B_{${qPower}}`).join("\\otimes ")
+                    : "[1]"}
+                </MathTex>
+                <p className="order-reading">
+                  Read from right to left:{" "}
+                  <strong>{latticeOnlyFactors.map(({ qPower }) => qPower).join(" → ") || "1"}</strong>
+                </p>
+              </div>
+            </details>
+
+            <details>
+              <summary>Matrix of <MathTex>\epsilon</MathTex> in Kronecker Bases</summary>
+              <div className="detail-body">
+                <p>
+                  Write{" "}
+                  <MathTex>{`C_{${latticeOnly.p},${latticeOnly.r}}(x)=x^{${latticeOnly.r}}+c_{${latticeOnly.r - 1}}x^{${latticeOnly.r - 1}}+\\cdots+c_1x+c_0`}</MathTex>.
+                  In the Conway power basis, multiplication by <MathTex>\epsilon</MathTex> is
+                </p>
+                <MathTex block>{`[m_\\epsilon]_{(1,\\epsilon,\\ldots,\\epsilon^{${latticeOnly.r - 1}})}
+                  =\\begin{bmatrix}
+                  0&0&\\cdots&0&-c_0\\\\
+                  1&0&\\cdots&0&-c_1\\\\
+                  0&1&\\ddots&0&-c_2\\\\
+                  \\vdots&\\ddots&\\ddots&\\vdots&\\vdots\\\\
+                  0&\\cdots&0&1&-c_{${latticeOnly.r - 1}}
+                  \\end{bmatrix}\\pmod{${latticeOnly.p}}`}</MathTex>
+                <p className="basis-note">
+                  The selected Kronecker-basis matrix is obtained from this companion matrix by the
+                  change of basis determined by the factors above. This structural description
+                  remains exact even when the browser does not enumerate the Conway coefficients.
+                </p>
+              </div>
+            </details>
+
+            <details open>
+              <summary>Subfield generators &amp; embeddings</summary>
+              <div className="detail-body">
+                {latticeOnlyFactors.map(({ degree, lowerDegree, q, qPower }) => {
+                  const step = subfieldGeneratorExponent(latticeOnly.p, latticeOnly.r, degree);
+                  const summands = Array.from({ length: q }, (_, power) =>
+                    `${power === 0 ? "" : power === 1 ? `\\omega_{${qPower}}` : `\\omega_{${qPower}}^{${power}}`}\\mathbb F_{${latticeOnly.p}^{${lowerDegree}}}`,
+                  );
+                  return (
+                    <div className="embedding" key={degree}>
+                      <h3><MathTex>{`\\mathbb F_{${latticeOnly.p}^{${degree}}}`}</MathTex></h3>
+                      <MathTex block>{`\\mathbb F_{${latticeOnly.p}^{${degree}}}=${summands.join("\\oplus ")}`}</MathTex>
+                      <MathTex block>{`\\omega_{${degree}}=\\epsilon^{${step.toString()}},\\qquad \\operatorname{ord}(\\omega_{${degree}})=${(BigInt(latticeOnly.p) ** BigInt(degree) - 1n).toString()}`}</MathTex>
+                      <MathTex block>{`[m_a]_{\\mathcal K_{${latticeOnly.r}}^{\\mathrm{path}}}
+                        =I_{${latticeOnly.r / degree}}\\otimes [m_a]_{\\mathcal K_{${degree}}^{\\mathrm{path}}}
+                        \\quad(a\\in\\mathbb F_{${latticeOnly.p}^{${degree}}})`}</MathTex>
+                    </div>
+                  );
+                })}
+              </div>
+            </details>
+
             <section className="lattice-information" aria-label="Additional selected chain information">
               <h2>Embedding and basis information</h2>
               <div className="detail-body lattice-information-grid">
