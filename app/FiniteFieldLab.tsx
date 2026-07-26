@@ -2260,7 +2260,7 @@ export default function FiniteFieldLab() {
                     <MathTex block>{`G^{${exponent}i}=\\operatorname{diag}(${Array(repetitions).fill(`(A_{${d}}^{\\mathrm{path}})^i`).join(",")})\\in M_{${repetitions}}(\\rho_{${d}}(\\mathbb F_{${field.p}^{${d}}}))\\subset M_{${field.r}}(\\mathbb F_{${field.p}})`}</MathTex>
                     <p className="basis-note">
                       This path basis need not equal the Conway power basis{" "}
-                      <MathTex>{`[1,\\omega_{${d}},\\ldots,\\omega_{${d}}^{${Math.max(0, d - 1)}]`}</MathTex>.
+                      <MathTex>{`[1,\\omega_{${d}},\\ldots,\\omega_{${d}}^{${Math.max(0, d - 1)}}]`}</MathTex>.
                       The two multiplication matrices are related by change of basis.
                     </p>
                   </div>
