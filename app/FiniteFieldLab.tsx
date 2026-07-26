@@ -1033,13 +1033,13 @@ function ExplicitComputation({ field }: { field: FieldModel }) {
               <div className="matrix-equation">
                 <MathTex block>
                   {`\\underbrace{${matrixLatex(computation.ambientLeftMatrix!)}}_{
-                  [\\phi_{\\alpha_1}]_{\\mathcal P_{${field.r}}}}
+                  {\\Large [\\phi_{\\alpha_1}]_{\\mathcal P_{${field.r}}}}}
                   ${matrixOperationSymbol}
                   \\underbrace{${matrixLatex(computation.ambientRightMatrix!)}}_{
-                  [\\phi_{\\alpha_2}]_{\\mathcal P_{${field.r}}}}
+                  {\\Large [\\phi_{\\alpha_2}]_{\\mathcal P_{${field.r}}}}}
                   =
                   \\underbrace{${matrixLatex(computation.ambientResultMatrix!)}}_{
-                  [\\phi_{${resultSubscript}}]_{\\mathcal P_{${field.r}}}}`}
+                  {\\Large [\\phi_{${resultSubscript}}]_{\\mathcal P_{${field.r}}}}}`}
                 </MathTex>
               </div>
             </div>
