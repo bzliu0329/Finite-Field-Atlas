@@ -791,6 +791,225 @@ function SubfieldLattice({
   );
 }
 
+function parseResidueClassInput(input: string, field: FieldModel) {
+  const tokens = input.trim().split(/[\s,]+/).filter(Boolean);
+  if (!tokens.length) return { error: "Enter at least one coefficient." };
+  if (tokens.length > field.r) {
+    return { error: `Enter at most ${field.r} coefficients, from constant term upward.` };
+  }
+  const coefficients = tokens.map(Number);
+  if (
+    coefficients.some(
+      (coefficient) =>
+        !Number.isInteger(coefficient) || coefficient < 0 || coefficient >= field.p,
+    )
+  ) {
+    return { error: `Every coefficient must be an integer from 0 through ${field.p - 1}.` };
+  }
+  const padded = [...coefficients, ...Array(field.r - coefficients.length).fill(0)];
+  return {
+    error: "",
+    coefficients: padded,
+    value: padded.reduce(
+      (encoded, coefficient, degree) => encoded + coefficient * field.p ** degree,
+      0,
+    ),
+  };
+}
+
+function ResidueClassComputation({ field }: { field: FieldModel }) {
+  const [elementCount, setElementCount] = useState<1 | 2>(2);
+  const [firstInput, setFirstInput] = useState("1");
+  const [secondInput, setSecondInput] = useState(field.r > 1 ? "0,1" : "1");
+  const [binaryOperation, setBinaryOperation] = useState<"add" | "multiply">("add");
+
+  useEffect(() => {
+    setFirstInput("1");
+    setSecondInput(field.r > 1 ? "0,1" : "1");
+  }, [field]);
+
+  const computation = useMemo(() => {
+    const first = parseResidueClassInput(firstInput, field);
+    if (first.error) return { error: first.error };
+    const second =
+      elementCount === 2 ? parseResidueClassInput(secondInput, field) : null;
+    if (second?.error) return { error: second.error };
+    if (elementCount === 1 && first.value === 0) {
+      return { error: "The zero equivalence class has no multiplicative inverse." };
+    }
+
+    const result =
+      elementCount === 1
+        ? field.pow(first.value!, field.size - 2)
+        : binaryOperation === "add"
+          ? field.add(first.value!, second!.value!)
+          : field.mul(first.value!, second!.value!);
+    const ambientBasis = Array.from({ length: field.r }, (_, degree) => field.p ** degree);
+    const firstMatrix = multiplicationMatrix(field, first.value!, ambientBasis);
+    const secondMatrix =
+      elementCount === 2
+        ? multiplicationMatrix(field, second!.value!, ambientBasis)
+        : null;
+    const resultMatrix = multiplicationMatrix(field, result, ambientBasis);
+    const memberships = (value: number) =>
+      divisors(field.r).filter((d) => field.pow(value, field.p ** d) === value);
+
+    return {
+      error: "",
+      first,
+      second,
+      result,
+      firstMatrix,
+      secondMatrix,
+      resultMatrix,
+      firstMemberships: memberships(first.value!),
+      secondMemberships: second ? memberships(second.value!) : [],
+      resultMemberships: memberships(result),
+    };
+  }, [binaryOperation, elementCount, field, firstInput, secondInput]);
+
+  const operationSymbol = binaryOperation === "add" ? "+" : "\\cdot";
+  const resultLabel =
+    elementCount === 1
+      ? "\\alpha_1^{-1}"
+      : binaryOperation === "add"
+        ? "\\alpha_1+\\alpha_2"
+        : "\\alpha_1\\alpha_2";
+  const fieldList = (degrees: number[]) =>
+    degrees.map((d) => `\\mathbb F_{${field.p}^{${d}}}`).join(",\\ ");
+
+  return (
+    <section className="residue-computation">
+      <div className="explicit-heading">
+        <div>
+          <p className="kicker">Ambient equivalence classes</p>
+          <h2>Compute using polynomial representatives</h2>
+        </div>
+        <p>
+          Enter coefficients in ascending order:{" "}
+          <MathTex>{`c_0,c_1,\\ldots,c_{${field.r - 1}}`}</MathTex> represents{" "}
+          <MathTex>{`[c_0+c_1\\epsilon+\\cdots+c_{${field.r - 1}}\\epsilon^{${field.r - 1}}]`}</MathTex>.
+          Coefficients lie in <MathTex>{`\\mathbb F_{${field.p}}`}</MathTex>.
+        </p>
+      </div>
+
+      <div className="residue-mode-row">
+        <span>Number of elements</span>
+        <div className="explicit-operation" aria-label="Number of equivalence classes">
+          <button className={elementCount === 1 ? "active" : ""} onClick={() => setElementCount(1)}>
+            One
+          </button>
+          <button className={elementCount === 2 ? "active" : ""} onClick={() => setElementCount(2)}>
+            Two
+          </button>
+        </div>
+        <span className="residue-action">
+          {elementCount === 1 ? "Available operation: inverse" : "Available operations: add or multiply"}
+        </span>
+      </div>
+
+      <div className={`explicit-controls residue-controls ${elementCount === 1 ? "one-element" : ""}`}>
+        <label>
+          <MathTex>\alpha_1</MathTex> coefficients
+          <input
+            type="text"
+            value={firstInput}
+            onChange={(event) => setFirstInput(event.target.value)}
+            placeholder="1,0,1"
+          />
+        </label>
+        {elementCount === 2 && (
+          <label>
+            <MathTex>\alpha_2</MathTex> coefficients
+            <input
+              type="text"
+              value={secondInput}
+              onChange={(event) => setSecondInput(event.target.value)}
+              placeholder="0,1"
+            />
+          </label>
+        )}
+        {elementCount === 2 && (
+          <div className="explicit-operation" aria-label="Choose equivalence-class operation">
+            <button
+              className={binaryOperation === "add" ? "active" : ""}
+              onClick={() => setBinaryOperation("add")}
+            >
+              Add
+            </button>
+            <button
+              className={binaryOperation === "multiply" ? "active" : ""}
+              onClick={() => setBinaryOperation("multiply")}
+            >
+              Multiply
+            </button>
+          </div>
+        )}
+      </div>
+
+      {computation.error ? (
+        <p className="explicit-error">{computation.error}</p>
+      ) : (
+        <div className="residue-results">
+          <MathTex block>
+            {`\\alpha_1=[${polyValueLatex(computation.first!.coefficients!, "\\epsilon")}]
+            \\in\\mathbb F_{${field.p}}[\\epsilon]/(C_{${field.p},${field.r}})`}
+          </MathTex>
+          {elementCount === 2 && (
+            <MathTex block>
+              {`\\alpha_2=[${polyValueLatex(computation.second!.coefficients!, "\\epsilon")}]
+              \\in\\mathbb F_{${field.p}}[\\epsilon]/(C_{${field.p},${field.r}})`}
+            </MathTex>
+          )}
+          <MathTex block>
+            {`${resultLabel}=[${polyValueLatex(field.vector(computation.result!), "\\epsilon")}]`}
+          </MathTex>
+
+          <div className="membership-grid residue-memberships">
+            <div>
+              <p><MathTex>\alpha_1</MathTex> lies in</p>
+              <MathTex block>{fieldList(computation.firstMemberships!)}</MathTex>
+            </div>
+            {elementCount === 2 && (
+              <div>
+                <p><MathTex>\alpha_2</MathTex> lies in</p>
+                <MathTex block>{fieldList(computation.secondMemberships!)}</MathTex>
+              </div>
+            )}
+            <div>
+              <p><MathTex>{resultLabel}</MathTex> lies in</p>
+              <MathTex block>{fieldList(computation.resultMemberships!)}</MathTex>
+            </div>
+          </div>
+
+          <p className="formula-label">The same computation as ambient multiplication matrices</p>
+          <MathTex block>
+            {`\\mathcal P_{${field.r}}=(${Array.from(
+              { length: field.r },
+              (_, power) => (power === 0 ? "1" : power === 1 ? "\\epsilon" : `\\epsilon^{${power}}`),
+            ).join(",")})`}
+          </MathTex>
+          <div className="matrix-equation">
+            {elementCount === 1 ? (
+              <MathTex block>
+                {`\\underbrace{${matrixLatex(computation.firstMatrix!)}}_{[\\phi_{\\alpha_1}]_{\\mathcal P_{${field.r}}}}^{-1}
+                =\\underbrace{${matrixLatex(computation.resultMatrix!)}}_{[\\phi_{\\alpha_1^{-1}}]_{\\mathcal P_{${field.r}}}}`}
+              </MathTex>
+            ) : (
+              <MathTex block>
+                {`\\underbrace{${matrixLatex(computation.firstMatrix!)}}_{[\\phi_{\\alpha_1}]_{\\mathcal P_{${field.r}}}}
+                ${operationSymbol}
+                \\underbrace{${matrixLatex(computation.secondMatrix!)}}_{[\\phi_{\\alpha_2}]_{\\mathcal P_{${field.r}}}}
+                =\\underbrace{${matrixLatex(computation.resultMatrix!)}}_{[\\phi_{${resultLabel}}]_{\\mathcal P_{${field.r}}}}`}
+              </MathTex>
+            )}
+          </div>
+        </div>
+      )}
+    </section>
+  );
+}
+
 function ExplicitComputation({ field }: { field: FieldModel }) {
   const maximumExponent = field.size - 1;
   const [leftInput, setLeftInput] = useState("1");
@@ -2387,6 +2606,7 @@ export default function FiniteFieldLab() {
               </span>
             </summary>
             <div className="info-zone-body">
+              <ResidueClassComputation field={field} />
               <ExplicitComputation field={field} />
             </div>
           </details>
