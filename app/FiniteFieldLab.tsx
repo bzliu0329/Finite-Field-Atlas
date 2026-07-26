@@ -926,6 +926,8 @@ function ExplicitComputation({ field }: { field: FieldModel }) {
 
   const operationSymbol = operation === "add" ? "+" : "\\cdot";
   const matrixOperationSymbol = operation === "add" ? "+" : "\\cdot";
+  const operationNoun = operation === "add" ? "addition" : "multiplication";
+  const resultSubscript = operation === "add" ? "\\alpha_1+\\alpha_2" : "\\alpha_1\\alpha_2";
   const fieldList = (degrees: number[]) =>
     degrees.map((d) => `\\mathbb F_{${field.p}^{${d}}}`).join(",\\ ");
 
@@ -945,7 +947,7 @@ function ExplicitComputation({ field }: { field: FieldModel }) {
       <div className="explicit-controls">
         <label>
           First exponent
-          <span><MathTex>\epsilon^a</MathTex></span>
+          <span><MathTex>\alpha_1=\epsilon^a</MathTex></span>
           <input
             type="number"
             min={0}
@@ -956,7 +958,7 @@ function ExplicitComputation({ field }: { field: FieldModel }) {
         </label>
         <label>
           Second exponent
-          <span><MathTex>\epsilon^b</MathTex></span>
+          <span><MathTex>\alpha_2=\epsilon^b</MathTex></span>
           <input
             type="number"
             min={0}
@@ -987,12 +989,12 @@ function ExplicitComputation({ field }: { field: FieldModel }) {
         <div className="explicit-results">
           <div className="membership-grid">
             <div>
-              <MathTex block>{`\\epsilon^{${computation.leftExponent}}`}</MathTex>
+              <MathTex block>{`\\alpha_1=\\epsilon^{${computation.leftExponent}}`}</MathTex>
               <p>lies in</p>
               <MathTex block>{fieldList(computation.leftMemberships!)}</MathTex>
             </div>
             <div>
-              <MathTex block>{`\\epsilon^{${computation.rightExponent}}`}</MathTex>
+              <MathTex block>{`\\alpha_2=\\epsilon^{${computation.rightExponent}}`}</MathTex>
               <p>lies in</p>
               <MathTex block>{fieldList(computation.rightMemberships!)}</MathTex>
             </div>
@@ -1002,7 +1004,8 @@ function ExplicitComputation({ field }: { field: FieldModel }) {
             <summary>Ambient-field computation</summary>
             <div className="detail-body computation-detail">
               <MathTex block>
-                {`\\epsilon^{${computation.leftExponent}}${operationSymbol}
+                {`\\alpha_1${operationSymbol}\\alpha_2
+                =\\epsilon^{${computation.leftExponent}}${operationSymbol}
                 \\epsilon^{${computation.rightExponent}}
                 =${computation.result === 0 ? "0" : `\\epsilon^{${computation.resultExponent}}`}`}
               </MathTex>
@@ -1014,12 +1017,29 @@ function ExplicitComputation({ field }: { field: FieldModel }) {
                 \\pmod{C_{${field.p},${field.r}}}`}
               </MathTex>
               <p className="formula-label">The same operation as matrices in the ambient power basis</p>
+              <p>
+                This section regards elements in the finite field{" "}
+                <MathTex>{`\\mathbb F_{${field.p}^{${field.r}}}`}</MathTex> as linear
+                transformations defined by the map{" "}
+                <MathTex>{`\\phi_\\alpha(x)=\\alpha\\cdot x`}</MathTex>, and the following
+                are their matrices in the ambient power basis.
+              </p>
+              <MathTex block>
+                {`\\mathcal P_{${field.r}}=
+                (${Array.from({ length: field.r }, (_, power) =>
+                  power === 0 ? "1" : power === 1 ? "\\epsilon" : `\\epsilon^{${power}}`,
+                ).join(",")})`}
+              </MathTex>
               <div className="matrix-equation">
                 <MathTex block>
-                  {`${matrixLatex(computation.ambientLeftMatrix!)}
+                  {`\\underbrace{${matrixLatex(computation.ambientLeftMatrix!)}}_{
+                  [\\phi_{\\alpha_1}]_{\\mathcal P_{${field.r}}}}
                   ${matrixOperationSymbol}
-                  ${matrixLatex(computation.ambientRightMatrix!)}
-                  =${matrixLatex(computation.ambientResultMatrix!)}`}
+                  \\underbrace{${matrixLatex(computation.ambientRightMatrix!)}}_{
+                  [\\phi_{\\alpha_2}]_{\\mathcal P_{${field.r}}}}
+                  =
+                  \\underbrace{${matrixLatex(computation.ambientResultMatrix!)}}_{
+                  [\\phi_{${resultSubscript}}]_{\\mathcal P_{${field.r}}}}`}
                 </MathTex>
               </div>
             </div>
@@ -1028,14 +1048,15 @@ function ExplicitComputation({ field }: { field: FieldModel }) {
           {computation.interpretations!.map((view) => (
             <details key={view.d}>
               <summary>
-                Interpretation inside <MathTex>{`\\mathbb F_{${field.p}^{${view.d}}}`}</MathTex>
+                Interpretation of the {operationNoun} as happening inside{" "}
+                <MathTex>{`\\mathbb F_{${field.p}^{${view.d}}}`}</MathTex>
               </summary>
               <div className="detail-body computation-detail">
                 <MathTex block>
                   {`\\omega_{${view.d}}=\\epsilon^{${view.factor}},\\qquad
-                  \\epsilon^{${computation.leftExponent}}=\\omega_{${view.d}}^{${view.leftPower}},
+                  \\alpha_1=\\epsilon^{${computation.leftExponent}}=\\omega_{${view.d}}^{${view.leftPower}},
                   \\quad
-                  \\epsilon^{${computation.rightExponent}}=\\omega_{${view.d}}^{${view.rightPower}}`}
+                  \\alpha_2=\\epsilon^{${computation.rightExponent}}=\\omega_{${view.d}}^{${view.rightPower}}`}
                 </MathTex>
                 <MathTex block>
                   {`[${polyValueLatex(view.leftCoordinates, `\\omega_{${view.d}}`)}]
