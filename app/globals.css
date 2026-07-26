@@ -784,14 +784,22 @@ h1 {
 
 .power-subset-list > article {
   display: grid;
-  grid-template-columns: minmax(125px, .28fr) minmax(0, 1.72fr) auto;
-  align-items: center;
-  gap: 12px 20px;
+  grid-template-columns: minmax(0, 1fr);
+  align-items: stretch;
+  gap: 10px;
   min-width: 0;
   border: 1px solid var(--line);
   border-radius: 11px;
   padding: 12px 14px;
   background: white;
+}
+
+.power-subset-name {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 16px;
+  min-width: 0;
 }
 
 .power-subset-list h3 {
@@ -802,8 +810,8 @@ h1 {
 }
 
 .power-subset-name span {
-  display: block;
-  margin-top: 4px;
+  display: inline;
+  margin-top: 0;
   color: var(--muted);
   font-size: 12px;
 }
@@ -821,7 +829,7 @@ h1 {
   margin: 0;
   color: var(--muted);
   font-size: 12px;
-  white-space: nowrap;
+  white-space: normal;
 }
 
 .explicit-computation {
