@@ -1539,44 +1539,31 @@ export default function FiniteFieldLab() {
     );
     let kronecker:
       | {
-          d: number;
-          repeats: number;
-          alphaExponent: number;
-          basisExponents: number[];
-          subfieldBlock: Matrix;
-          fullMatrix: Matrix;
+        d: number;
+        repeats: number;
+        chainIndex: number;
+        basisExponents: number[];
+        subfieldBlock: Matrix;
+        fullMatrix: Matrix;
         }
       | null = null;
     if (bestSubfieldDegree !== undefined) {
       const d = bestSubfieldDegree;
       const repeats = field.r / d;
       const epsilon = epsilonId(field);
-      const alphaExponent = (field.size - 1) / (field.p ** d - 1);
-      const alpha = field.pow(epsilon, alphaExponent);
-      const basisElements = Array.from({ length: repeats }, (_, j) =>
-        Array.from({ length: d }, (_, i) =>
-          field.mul(field.pow(epsilon, j), field.pow(alpha, i)),
-        ),
-      ).flat();
-      const coordinates = subfieldCoordinates(field, d, selectedElement)!;
-      const lowerField = makeField(field.p, d, conwayPolynomial(field.p, d));
-      const lowerElement = coordinates.reduce(
-        (encoded, coefficient, degree) => encoded + coefficient * field.p ** degree,
-        0,
+      const chainIndex = Math.max(0, fieldChains.findIndex((chain) => chain.includes(d)));
+      const bestChainBasis = chainBasis(field, fieldChains[chainIndex]);
+      const basisElements = bestChainBasis.exponents.map((exponent) =>
+        field.pow(epsilon, exponent),
       );
+      const fullMatrix = multiplicationMatrix(field, selectedElement, basisElements);
       kronecker = {
         d,
         repeats,
-        alphaExponent,
-        basisExponents: Array.from({ length: repeats }, (_, j) =>
-          Array.from({ length: d }, (_, i) => j + i * alphaExponent),
-        ).flat(),
-        subfieldBlock: multiplicationMatrix(
-          lowerField,
-          lowerElement,
-          Array.from({ length: d }, (_, degree) => field.p ** degree),
-        ),
-        fullMatrix: multiplicationMatrix(field, selectedElement, basisElements),
+        chainIndex,
+        basisExponents: bestChainBasis.exponents,
+        subfieldBlock: fullMatrix.slice(0, d).map((row) => row.slice(0, d)),
+        fullMatrix,
       };
     }
     const comparisonBases = fieldChains.map((chain, index) => {
@@ -2038,7 +2025,7 @@ export default function FiniteFieldLab() {
                   <div className="matrix-view">
                     <p>Multiplication matrix · ambient power basis</p>
                     <MathTex block>
-                      {`[m_a]_{(1,\\epsilon,\\ldots,\\epsilon^{${field.r - 1}})}
+                      {`[m_\\alpha]_{(1,\\epsilon,\\ldots,\\epsilon^{${field.r - 1}})}
                       =${matrixLatex(selectedInfo.ambientMatrix)}`}
                     </MathTex>
                   </div>
@@ -2057,20 +2044,21 @@ export default function FiniteFieldLab() {
                         <MathTex>{`\\mathbb F_{${field.p}^{${selectedInfo.kronecker.d}}}`}</MathTex>
                       </p>
                       <MathTex block>
-                        {`\\alpha=\\epsilon^{${selectedInfo.kronecker.alphaExponent}},\\qquad
-                        \\mathcal B=\\big[${selectedInfo.kronecker.basisExponents
+                        {`${selectedInfo.exponent === null ? "\\alpha=0" : `\\alpha=\\epsilon^{${selectedInfo.exponent}}`},\\qquad
+                        \\mathcal B_{\\mathrm{best}}=\\mathcal B_{${selectedInfo.kronecker.chainIndex + 1}}
+                        =\\big[${selectedInfo.kronecker.basisExponents
                           .map((exponent) => (exponent === 0 ? "1" : `\\epsilon^{${exponent}}`))
                           .join(",")}\\big]`}
                       </MathTex>
                       <MathTex block>
-                        {`[m_a]_{\\mathcal B}
-                        =${blockDiagonalLatex("A_a", selectedInfo.kronecker.repeats)},
-                        \\qquad A_a=${matrixLatex(selectedInfo.kronecker.subfieldBlock)}`}
+                        {`[m_\\alpha]_{\\mathcal B_{\\mathrm{best}}}
+                        =${blockDiagonalLatex("A_\\alpha", selectedInfo.kronecker.repeats)},
+                        \\qquad A_\\alpha=${matrixLatex(selectedInfo.kronecker.subfieldBlock)}`}
                       </MathTex>
                       <details>
                         <summary>Expanded matrix in the best Kronecker basis</summary>
                         <MathTex block>
-                          {`[m_a]_{\\mathcal B}=${partitionedMatrixLatex(
+                          {`[m_\\alpha]_{\\mathcal B_{\\mathrm{best}}}=${partitionedMatrixLatex(
                             selectedInfo.kronecker.fullMatrix,
                             selectedInfo.kronecker.d,
                           )}`}
@@ -2102,7 +2090,7 @@ export default function FiniteFieldLab() {
                             .join(",")}\\big]`}
                         </MathTex>
                         <MathTex block>
-                          {`[m_a]_{\\mathcal B_{${comparison.index + 1}}}=
+                          {`[m_\\alpha]_{\\mathcal B_{${comparison.index + 1}}}=
                           ${partitionedMatrixLatex(comparison.matrix, comparison.blockSize)}`}
                         </MathTex>
                       </details>
