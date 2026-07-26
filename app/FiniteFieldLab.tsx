@@ -862,12 +862,21 @@ function ExplicitComputation({ field }: { field: FieldModel }) {
           ? matAdd(leftBlock, rightBlock, field.p)
           : matMul(leftBlock, rightBlock, field.p);
       const repeats = field.r / d;
-      const alpha = field.pow(epsilon, factor);
-      const bestAmbientBasis = Array.from({ length: repeats }, (_, outer) =>
-        Array.from({ length: d }, (_, inner) =>
-          field.mul(field.pow(epsilon, outer), field.pow(alpha, inner)),
+      const adaptedChain = chains(field.r).find((chain) => chain.includes(d))!;
+      const adaptedChainBasis = chainBasis(field, adaptedChain);
+      const outerExponents = Array.from(
+        { length: repeats },
+        (_, index) => adaptedChainBasis.exponents[index * d],
+      );
+      const bestAmbientBasisExponents = outerExponents.flatMap((outerExponent) =>
+        Array.from(
+          { length: d },
+          (_, inner) => (outerExponent + inner * factor) % order,
         ),
-      ).flat();
+      );
+      const bestAmbientBasis = bestAmbientBasisExponents.map((exponent) =>
+        field.pow(epsilon, exponent),
+      );
       const ambientLeft = multiplicationMatrix(field, left, bestAmbientBasis);
       const ambientRight = multiplicationMatrix(field, right, bestAmbientBasis);
       const ambientResult =
@@ -885,6 +894,10 @@ function ExplicitComputation({ field }: { field: FieldModel }) {
         resultCoordinates: lowerField.vector(resultLower),
         resultPower: discreteLog(lowerField, resultLower),
         repeats,
+        adaptedChain,
+        outerExponents,
+        bestAmbientBasisExponents,
+        generatorBlock: multiplicationMatrix(lowerField, lowerEpsilon, lowerBasis),
         leftBlock,
         rightBlock,
         resultBlock,
@@ -1036,8 +1049,15 @@ function ExplicitComputation({ field }: { field: FieldModel }) {
                   Matrix operation in the Conway power basis of the subfield
                 </p>
                 <MathTex block>
-                  {`\\mathcal B_{${view.d}}=[1,\\omega_{${view.d}},\\ldots,
-                  \\omega_{${view.d}}^{${Math.max(0, view.d - 1)}}]`}
+                  {`\\mathcal B_{${view.d}}=[${Array.from(
+                    { length: view.d },
+                    (_, power) =>
+                      power === 0
+                        ? "1"
+                        : power === 1
+                          ? `\\omega_{${view.d}}`
+                          : `\\omega_{${view.d}}^{${power}}`,
+                  ).join(",")}]`}
                 </MathTex>
                 <div className="matrix-equation">
                   <MathTex block>
@@ -1051,17 +1071,72 @@ function ExplicitComputation({ field }: { field: FieldModel }) {
                   <summary>
                     Expanded block matrices in a subfield-adapted ambient basis
                   </summary>
+                  <p className="formula-label">Selected subfield chain</p>
                   <MathTex block>
-                    {`\\mathcal E_{${view.d}}=
-                    [1,\\omega_{${view.d}},\\ldots,\\omega_{${view.d}}^{${Math.max(0, view.d - 1)}},
-                    \\epsilon,\\epsilon\\omega_{${view.d}},\\ldots,
-                    \\epsilon^{${Math.max(0, view.repeats - 1)}}
-                    \\omega_{${view.d}}^{${Math.max(0, view.d - 1)}}]`}
+                    {view.adaptedChain
+                      .map((degree) => `\\mathbb F_{${field.p}^{${degree}}}`)
+                      .join("\\supset")}
+                  </MathTex>
+                  <p className="formula-label">Ambient field as copies of the subfield</p>
+                  <MathTex block>
+                    {`\\mathbb F_{${field.p}^{${field.r}}}
+                    =${view.outerExponents
+                      .map(
+                        (exponent) =>
+                          `${exponent === 0 ? "" : `\\epsilon^{${exponent}}`}\\mathbb F_{${field.p}^{${view.d}}}`,
+                      )
+                      .join("\\oplus")}`}
+                  </MathTex>
+                  <p className="formula-label">Subfield-adapted ambient basis</p>
+                  <MathTex block>
+                    {`\\mathcal E_{${view.d}}=[${view.outerExponents
+                      .flatMap((outerExponent) =>
+                        Array.from({ length: view.d }, (_, inner) => {
+                          const outer =
+                            outerExponent === 0 ? "" : `\\epsilon^{${outerExponent}}`;
+                          const innerFactor =
+                            inner === 0
+                              ? ""
+                              : inner === 1
+                                ? `\\omega_{${view.d}}`
+                                : `\\omega_{${view.d}}^{${inner}}`;
+                          return outer || innerFactor
+                            ? `${outer}${outer && innerFactor ? "" : ""}${innerFactor}`
+                            : "1";
+                        }),
+                      )
+                      .join(",")}]`}
                   </MathTex>
                   <p>
-                    In this explicitly ordered basis, these are diagonal repetitions of the
-                    Conway-power-basis subfield matrices.
+                    The first {view.d} entries are exactly the Conway power basis of the subfield;
+                    every following group is another scalar multiple of that same basis.
                   </p>
+                  <p className="formula-label">The smaller matrix and its repeated powers</p>
+                  <MathTex block>
+                    {`A_{${view.d}}=[m_{\\omega_{${view.d}}}]_{\\mathcal B_{${view.d}}}
+                    =${matrixLatex(view.generatorBlock)}`}
+                  </MathTex>
+                  <MathTex block>
+                    {`[m_{\\epsilon^{${computation.leftExponent}}}]_{\\mathcal E_{${view.d}}}
+                    =\\operatorname{diag}(${Array(view.repeats)
+                      .fill(`A_{${view.d}}^{${view.leftPower}}`)
+                      .join(",")})`}
+                  </MathTex>
+                  <MathTex block>
+                    {`[m_{\\epsilon^{${computation.rightExponent}}}]_{\\mathcal E_{${view.d}}}
+                    =\\operatorname{diag}(${Array(view.repeats)
+                      .fill(`A_{${view.d}}^{${view.rightPower}}`)
+                      .join(",")})`}
+                  </MathTex>
+                  {view.resultPower !== null && (
+                    <MathTex block>
+                      {`[m_{\\epsilon^{${computation.resultExponent}}}]_{\\mathcal E_{${view.d}}}
+                      =\\operatorname{diag}(${Array(view.repeats)
+                        .fill(`A_{${view.d}}^{${view.resultPower}}`)
+                        .join(",")})`}
+                    </MathTex>
+                  )}
+                  <p className="formula-label">The complete matrix computation</p>
                   <div className="matrix-equation">
                     <MathTex block>
                       {`${partitionedMatrixLatex(view.ambientLeft, view.d)}
