@@ -26,10 +26,10 @@ type FieldModel = {
   vector: (a: number) => number[];
 };
 
-const COLORS = ["#ff6b35", "#42d6b8", "#f8c74e", "#a78bfa"];
+const COLORS = ["#ff6b35", "#42d6b8", "#f8c74e", "#a78bfa", "#39a9ff", "#f05db1"];
 const OPERAND_COLORS = ["#ff4f9a", "#39d9ff", "#b8f34a", "#ff9f43", "#ec6cff", "#55efc4"];
 const RESULT_COLOR = "#fff36a";
-const MAX_VISIBLE_SUBFIELDS = 4;
+const MAX_VISIBLE_SUBFIELDS = 6;
 const MAX_FIELD_SIZE = 2 ** 30;
 const MAX_RENDERED_POINTS = 2 ** 16;
 
