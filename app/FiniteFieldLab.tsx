@@ -1075,26 +1075,43 @@ function PowerSubsets({ field }: { field: FieldModel }) {
           <p className="kicker">Which powers lie in which subfields?</p>
           <h2>Subfields as power subsets</h2>
         </div>
-        <MathTex>
-          {`\\mathbb F_{${field.p}^{d}}^{\\times}
-          =\\left\\langle\\epsilon^{(${field.p}^{${field.r}}-1)/(${field.p}^{d}-1)}\\right\\rangle`}
+        <MathTex block>
+          {`s_d=\\frac{${field.p}^{${field.r}}-1}{${field.p}^{d}-1},
+          \\qquad \\omega_d=\\epsilon^{s_d}`}
         </MathTex>
       </div>
+      <p className="power-subsets-explanation">
+        For each divisor <MathTex>{`d\\mid ${field.r}`}</MathTex>, the nonzero elements of{" "}
+        <MathTex>{`\\mathbb F_{${field.p}^{d}}`}</MathTex> are exactly the ambient powers whose
+        exponents are multiples of <MathTex>s_d</MathTex>.
+      </p>
       <div className="power-subset-list">
         {divisors(field.r).map((d) => {
           const step = (field.size - 1) / (field.p ** d - 1);
+          const nonzeroCount = field.p ** d - 1;
           return (
-            <div key={d}>
-              <MathTex block>
-                {`\\mathbb F_{${field.p}^{${d}}}
-                =\\{0\\}\\cup
-                \\{\\epsilon^{${step}k}:0\\leq k\\leq ${field.p ** d - 2}\\}
-                \\subseteq\\mathbb F_{${field.p}^{${field.r}}}`}
-              </MathTex>
-              <span>
-                exponent step {step.toLocaleString()} · {field.p ** d - 1} nonzero powers
-              </span>
-            </div>
+            <article key={d}>
+              <div className="power-subset-name">
+                <h3><MathTex>{`\\mathbb F_{${field.p}^{${d}}}`}</MathTex></h3>
+                <span>{nonzeroCount.toLocaleString()} nonzero elements</span>
+              </div>
+              <div className="power-subset-formulas">
+                <MathTex block>
+                  {`\\omega_{${d}}=\\epsilon^{${step}},
+                  \\qquad \\operatorname{ord}(\\omega_{${d}})=${nonzeroCount}`}
+                </MathTex>
+                <MathTex block>
+                  {`\\mathbb F_{${field.p}^{${d}}}
+                  =\\{0\\}\\cup
+                  \\left\\{\\epsilon^{${step}k}\\;\\middle|\\;
+                  0\\leq k<${nonzeroCount}\\right\\}
+                  \\subseteq\\mathbb F_{${field.p}^{${field.r}}}`}
+                </MathTex>
+              </div>
+              <p className="power-subset-note">
+                Ambient exponent step: {step.toLocaleString()}
+              </p>
+            </article>
           );
         })}
       </div>
@@ -1992,9 +2009,16 @@ export default function FiniteFieldLab() {
           <ExplicitComputation field={field} />
 
           <details open>
-            <summary>Chain &amp; Kronecker basis</summary>
+            <summary className="summary-stack">
+              <span>Chain &amp; Kronecker Basis</span>
+              <small>
+                Corresponding subfield chain using the selected lattice path from{" "}
+                <MathTex>{`\\mathbb F_{${field.p}}`}</MathTex> to{" "}
+                <MathTex>{`\\mathbb F_{${field.p}^{${field.r}}}`}</MathTex>
+              </small>
+            </summary>
             <div className="detail-body">
-              <MathTex block>{selectedChain.map((d) => `\\mathbb F_{${field.p}^{${d}}}`).join("\\supset")}</MathTex>
+              <MathTex block>{[...selectedChain].reverse().map((d) => `\\mathbb F_{${field.p}^{${d}}}`).join("\\subset")}</MathTex>
               <p className="muted">Prime steps upward: {[...selectedChain].reverse().slice(1).map((d, i) => d / [...selectedChain].reverse()[i]).join(" → ") || "none"}</p>
               {basis.factors.map(({ q, qPower, exponent }) => {
                 const entries = q < 3
@@ -2007,20 +2031,30 @@ export default function FiniteFieldLab() {
                     ).join(",")
                   : `1,\\omega_{${qPower}},\\ldots,\\omega_{${qPower}}^{${q - 1}}`;
                 return (
-                  <MathTex key={`${q}-${qPower}`} block>
-                    {`B_{${qPower}}=[${entries}],\\quad \\omega_{${qPower}}=\\epsilon^{${exponent}}`}
-                  </MathTex>
+                  <div className="basis-factor" key={`${q}-${qPower}`}>
+                    <MathTex block>
+                      {`B_{${qPower}}=[${entries}],\\quad \\omega_{${qPower}}=\\epsilon^{${exponent}}`}
+                    </MathTex>
+                    <MathTex block>
+                      {`B_{${qPower}}\\text{ is a basis of }\\mathbb F_{${field.p}^{${qPower}}}
+                      \\text{ over }\\mathbb F_{${field.p}^{${qPower / q}}}.`}
+                    </MathTex>
+                  </div>
                 );
               })}
               <p className="formula-label">Kronecker order</p>
               <MathTex block>{basis.factors.length ? [...basis.factors].reverse().map(({ qPower }) => `B_{${qPower}}`).join("\\otimes ") : "[1]"}</MathTex>
+              <p className="order-reading">
+                Read from right to left:{" "}
+                <strong>{basis.factors.map(({ qPower }) => qPower).join(" → ") || "1"}</strong>
+              </p>
               <p className="formula-label">Expanded ordered basis</p>
               <MathTex block>{`[${basis.exponents.map((e) => (e === 0 ? "1" : `\\epsilon^{${e}}`)).join(",")} ]`}</MathTex>
             </div>
           </details>
 
           <details>
-            <summary>Matrix of <MathTex>\epsilon</MathTex></summary>
+            <summary>Matrix of <MathTex>\epsilon</MathTex> in Kronecker Bases</summary>
             <div className="detail-body matrix-scroll">
               <MathTex block>{`G=\\rho_{\\text{chain}}(\\epsilon)=${matrixLatex(epsilonMatrix)}`}</MathTex>
             </div>
@@ -2029,15 +2063,44 @@ export default function FiniteFieldLab() {
           <details>
             <summary>Subfield generators &amp; embeddings</summary>
             <div className="detail-body">
-              {selectedChain.map((d) => {
+              {[...selectedChain].reverse().slice(1).map((d, stepIndex) => {
+                const ascendingChain = [...selectedChain].reverse();
+                const lowerDegree = ascendingChain[stepIndex];
+                const factor = basis.factors[stepIndex];
                 const exponent = (field.size - 1) / (field.p ** d - 1);
                 const embedded = matPow(epsilonMatrix, exponent, field.p);
                 const block = embedded.slice(0, d).map((row) => row.slice(0, d));
                 const repetitions = field.r / d;
                 const pathBasisExponents = basis.exponents.slice(0, d);
+                const summands = Array.from(
+                  { length: factor.q },
+                  (_, power) =>
+                    `${power === 0 ? "" : power === 1 ? `\\omega_{${factor.qPower}}` : `\\omega_{${factor.qPower}}^{${power}}`}
+                    \\mathbb F_{${field.p}^{${lowerDegree}}}`,
+                );
+                const basisCopies = Array.from(
+                  { length: factor.q },
+                  (_, power) =>
+                    `${power === 0 ? "" : power === 1 ? `\\omega_{${factor.qPower}}` : `\\omega_{${factor.qPower}}^{${power}}`}
+                    \\mathcal K_{${lowerDegree}}^{\\mathrm{path}}`,
+                );
                 return (
                   <div className="embedding" key={d}>
                     <h3><MathTex>{`\\mathbb F_{${field.p}^{${d}}}`}</MathTex></h3>
+                    <p className="formula-label">Direct-sum step along the selected path</p>
+                    <MathTex block>
+                      {`\\mathbb F_{${field.p}^{${d}}}
+                      =${summands.join("\\oplus ")}`}
+                    </MathTex>
+                    <MathTex block>
+                      {`\\mathcal K_{${d}}^{\\mathrm{path}}
+                      =[${basisCopies.join(",")}]`}
+                    </MathTex>
+                    <p className="basis-role">
+                      This step uses <MathTex>{`B_{${factor.qPower}}`}</MathTex>, the relative basis of{" "}
+                      <MathTex>{`\\mathbb F_{${field.p}^{${factor.qPower}}}`}</MathTex> over{" "}
+                      <MathTex>{`\\mathbb F_{${field.p}^{${factor.qPower / factor.q}}}`}</MathTex>.
+                    </p>
                     <MathTex block>{`\\omega_{${d}}=\\epsilon^{${exponent}},\\qquad \\operatorname{ord}(\\omega_{${d}})=${field.p ** d - 1}`}</MathTex>
                     <p className="formula-label">Path-induced Kronecker basis used here</p>
                     <MathTex block>

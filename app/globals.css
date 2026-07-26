@@ -674,26 +674,60 @@ h1 {
   font-weight: 500;
 }
 
+.power-subsets-explanation {
+  margin: 0;
+  padding: 0 20px 14px;
+  color: var(--muted);
+  font-size: 15px;
+}
+
 .power-subset-list {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(390px, 1fr));
+  grid-template-columns: 1fr;
   gap: 8px;
   padding: 0 20px 20px;
 }
 
-.power-subset-list > div {
+.power-subset-list > article {
+  display: grid;
+  grid-template-columns: minmax(125px, .28fr) minmax(0, 1.72fr) auto;
+  align-items: center;
+  gap: 12px 20px;
   min-width: 0;
   border: 1px solid var(--line);
   border-radius: 11px;
-  padding: 9px 12px;
+  padding: 12px 14px;
   background: white;
 }
 
-.power-subset-list span {
+.power-subset-list h3 {
+  margin: 0;
+  font-family: Georgia, serif;
+  font-size: 19px;
+  font-weight: 500;
+}
+
+.power-subset-name span {
   display: block;
+  margin-top: 4px;
   color: var(--muted);
   font-size: 12px;
-  text-align: center;
+}
+
+.power-subset-formulas {
+  min-width: 0;
+  overflow-x: auto;
+}
+
+.power-subset-formulas .math-block {
+  padding: 1px 0;
+}
+
+.power-subset-note {
+  margin: 0;
+  color: var(--muted);
+  font-size: 12px;
+  white-space: nowrap;
 }
 
 .explicit-computation {
@@ -842,6 +876,35 @@ summary {
   font-size: 21px;
 }
 summary::-webkit-details-marker { display: none; }
+
+.summary-stack > span,
+.summary-stack > small {
+  display: block;
+  padding-right: 34px;
+}
+
+.summary-stack > small {
+  margin-top: 4px;
+  color: var(--muted);
+  font-family: Inter, Arial, sans-serif;
+  font-size: 13px;
+  line-height: 1.45;
+}
+
+.basis-factor {
+  margin: 8px 0;
+  padding: 7px 11px;
+  border-left: 3px solid rgba(15, 95, 77, .28);
+  background: rgba(15, 95, 77, .035);
+}
+
+.order-reading,
+.basis-role {
+  margin: 4px 0 12px;
+  color: var(--muted);
+  font-size: 14px;
+}
+
 summary::after { content: "+"; float: right; color: var(--green); font-family: Arial, sans-serif; }
 details[open] summary::after { content: "−"; }
 
@@ -893,7 +956,8 @@ details[open] summary::after { content: "−"; }
   .canvas-shell { min-height: 380px; }
   .power-subsets-heading { display: block; }
   .power-subsets-heading > .math-inline { display: block; margin-top: 8px; }
-  .power-subset-list { grid-template-columns: 1fr; }
+  .power-subset-list > article { grid-template-columns: 1fr; }
+  .power-subset-note { white-space: normal; }
   .explicit-heading { display: block; }
   .explicit-heading > p { margin-top: 8px; }
   .explicit-controls { grid-template-columns: 1fr; }
