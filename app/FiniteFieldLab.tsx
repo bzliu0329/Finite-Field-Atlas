@@ -1793,7 +1793,10 @@ export default function FiniteFieldLab() {
                 onSelectChain={setChainIndex}
               />
             </div>
-            <SymbolicPowerSubsets p={latticeOnly.p} r={latticeOnly.r} />
+            <details className="power-subsets-collapse">
+              <summary>Subfields as power subsets</summary>
+              <SymbolicPowerSubsets p={latticeOnly.p} r={latticeOnly.r} />
+            </details>
             <details open>
               <summary>Selected saturated chain</summary>
               <div className="detail-body">
@@ -2230,7 +2233,10 @@ export default function FiniteFieldLab() {
             />
           </div>
 
-          <PowerSubsets field={field} />
+          <details className="power-subsets-collapse">
+            <summary>Subfields as power subsets</summary>
+            <PowerSubsets field={field} />
+          </details>
 
           <details open>
             <summary className="summary-stack">
