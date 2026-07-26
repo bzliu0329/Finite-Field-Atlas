@@ -2197,6 +2197,14 @@ export default function FiniteFieldLab() {
         </article>
 
         <aside className="inspector">
+          <details className="info-zone lattice-zone" open>
+            <summary className="info-zone-summary">
+              <span>
+                <small>Lattice and representations</small>
+                Subfields, chains, Kronecker bases, and embeddings
+              </span>
+            </summary>
+            <div className="info-zone-body">
           <div className="inspector-intro">
             <p className="kicker">Compatible Conway model</p>
             <MathTex block>{`C_{${field.p},${field.r}}(x)=${polyLatex(field.modulus)},\\qquad \\epsilon=x\\bmod C_{${field.p},${field.r}}`}</MathTex>
@@ -2223,8 +2231,6 @@ export default function FiniteFieldLab() {
           </div>
 
           <PowerSubsets field={field} />
-
-          <ExplicitComputation field={field} />
 
           <details open>
             <summary className="summary-stack">
@@ -2341,6 +2347,20 @@ export default function FiniteFieldLab() {
                   </div>
                 );
               })}
+            </div>
+          </details>
+            </div>
+          </details>
+
+          <details className="info-zone computation-zone" open>
+            <summary className="info-zone-summary">
+              <span>
+                <small>Explicit computation</small>
+                Add, multiply, and compare matrix operations
+              </span>
+            </summary>
+            <div className="info-zone-body">
+              <ExplicitComputation field={field} />
             </div>
           </details>
         </aside>
