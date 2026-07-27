@@ -27,7 +27,7 @@
   },
   "bundle": {
     "active": true,
-    "targets": ["nsis", "msi"],
+    "targets": ["nsis"],
     "category": "Education",
     "shortDescription": "Explore finite fields and their matrix representations.",
     "longDescription": "An interactive atlas for finite fields, Conway polynomials, subfield lattices, Kronecker bases, embeddings, and multiplication matrices.",
