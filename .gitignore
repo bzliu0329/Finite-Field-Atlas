@@ -37,6 +37,9 @@ yarn-error.log*
 # typescript
 next-env.d.ts
 /dist/
+/desktop-dist/
+/release/
+/src-tauri/target/
 /.wrangler/
 /outputs/
 /work/
