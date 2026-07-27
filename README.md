@@ -105,4 +105,4 @@ The browser edition remains available at
 ## Status
 
 Version 1.0.0 is the first Windows desktop release. The source is published
-without an open-source license until the project owner selects one.
+under the MIT License.
