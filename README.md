@@ -33,6 +33,77 @@ the WebView2 offline installer.
   representatives.
 - Visualize up to \(2^{16}\) field elements interactively.
 
+## Mathematical foundations and attribution
+
+Finite Field Atlas is based on the following two papers. Together they provide
+the algorithmic and structural mathematics behind the app's compatible finite
+fields, canonical subfield embeddings, Kronecker bases, and multiplication
+matrices.
+
+### Conway polynomials
+
+[Lenwood S. Heath and Nicholas A. Loehr, "New algorithms for generating Conway
+polynomials over finite fields," *Journal of Symbolic Computation* 38 (2004),
+1003-1024](https://doi.org/10.1016/j.jsc.2004.03.002).
+
+A Conway polynomial \(C_{p,n}\) is not merely an arbitrary irreducible
+polynomial for constructing \(\mathbb F_{p^n}\). It is the lexicographically
+first monic, primitive, irreducible polynomial satisfying compatibility with the
+Conway polynomials for every proper subfield degree \(d\mid n\). If \(\epsilon\)
+is a root of \(C_{p,n}\), this compatibility makes
+
+\[
+\epsilon^{(p^n-1)/(p^d-1)}
+\]
+
+the distinguished Conway generator of the embedded copy of
+\(\mathbb F_{p^d}\). This is the reason the app can place every subfield in one
+ambient field without making unrelated choices of generators.
+
+Heath and Loehr also explain why a direct lexicographic search through all
+degree-\(n\) polynomials can be prohibitively expensive and give two faster
+constructions. One works with compatible elements in the cyclic multiplicative
+group and searches only suitable roots; the other forms a greatest common
+divisor of transformed lower-degree Conway polynomials and extracts the
+primitive candidate with the smallest minimal polynomial. Both reduce the
+search by reusing compatibility with the maximal proper subfields instead of
+testing the full space blindly.
+
+The current app bundles commonly used binary Conway polynomials and uses a
+recursive, definition-driven search for other small fields. The paper supplies
+the mathematical provenance for that definition and the scalable algorithms
+for generating larger tables efficiently.
+
+### Matrix representations and subfield structure
+
+[Tzu-Wei Lin, Bo-Jiun Lee, and Hsin-Po Wang, "Matrix Representations of Finite
+Fields," arXiv:2606.28675 (2026)](https://arxiv.org/abs/2606.28675).
+
+This paper is the main conceptual background for the app's matrix views. After
+choosing an \(\mathbb F_q\)-basis of \(\mathbb F_{q^n}\), multiplication by an
+element \(a\) is an \(\mathbb F_q\)-linear map. Writing that map in the chosen
+basis gives an injective algebra homomorphism
+
+\[
+\rho_q^n:\mathbb F_{q^n}\longrightarrow M_n(\mathbb F_q),
+\qquad a\longmapsto [x\mapsto ax].
+\]
+
+The paper chooses these bases coherently across towers of finite fields. The
+bases factor as Kronecker products, so composing matrix representations along a
+tower agrees with the direct representation up to simultaneous row and column
+permutations. With this ordering, an element lying in a proper subfield appears
+as repeated diagonal blocks. Thus the block size records the smallest visible
+subfield containing the element, which is exactly the phenomenon displayed by
+the Atlas when a user changes subfield chains and Kronecker bases.
+
+The same viewpoint also turns field trace and norm into matrix trace and
+determinant, preserves minimal and characteristic polynomials, and, with normal
+bases, represents Frobenius by a cyclic permutation of rows and columns. The app
+focuses on the portions most useful for exploring the subfield lattice:
+compatible embeddings, path-induced Kronecker bases, multiplication matrices,
+and their repeated-block forms.
+
 ## Project structure
 
 ```text
