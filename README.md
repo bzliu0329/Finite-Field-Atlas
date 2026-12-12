@@ -63,21 +63,31 @@ multiplicative group.
 
 #### Embedding the four-element field in the sixteen-element field
 
-Take the primitive quartic $x^4+x+1$, and call its root $\alpha$ to
-distinguish it from the $x$ in our model of $\mathbb F_4$. We want to
-know which power of $\alpha$ should represent that smaller field's
-generator. The Conway choice sends $x$ to $\beta=\alpha^5$.
+Start with **any** primitive quartic over $\mathbb F_2$ and let
+$\alpha$ be its root in $\mathbb F_{16}$. By primitivity, $\alpha$ has
+order 15, so every nonzero element is $\alpha^k$ for some $0\le k<15$.
 
-Why the fifth power? The nonzero elements of $\mathbb F_{16}$ are the
-15 powers of $\alpha$. The nonzero elements of its subfield $\mathbb F_4$
-form a subgroup of size 3. Taking every fifth power gives exactly that
-subgroup, with elements $1,\alpha^5,\alpha^{10}$. In particular,
-$\beta^3=\alpha^{15}=1$ and $\beta\ne 1$. Factoring $\beta^3-1$ gives
-$(\beta-1)(\beta^2+\beta+1)=0$, so $\beta^2+\beta+1=0$.
-That is the defining relation for $x$ in $\mathbb F_4$. The two
-polynomials are the Conway polynomials $C_{2,2}(x)=x^2+x+1$ and
-$C_{2,4}(x)=x^4+x+1$. Their compatibility is what lets us send $x$
-to $\alpha^5$ and preserve the smaller field's arithmetic.
+Every nonzero element of the subfield $\mathbb F_4$ has cube 1 because
+its multiplicative group has order 3. Which powers of $\alpha$ have
+cube 1? We have $(\alpha^k)^3=\alpha^{3k}$, so the cube is 1 exactly
+when 15 divides $3k$, or equivalently when 5 divides $k$. The only
+possibilities are $1,\alpha^5,\alpha^{10}$. Since $\mathbb F_4$ has
+three nonzero elements, these are exactly $\mathbb F_4^\times$.
+Thus the fifth powers give the same subgroup for every primitive
+quartic.
+
+Now put $\beta=\alpha^5$. Since $\beta^3=1$ and $\beta\ne 1$,
+factoring gives $(\beta-1)(\beta^2+\beta+1)=0$, so
+$\beta^2+\beta+1=0$. This is the relation satisfied by $x$ in our
+model of $\mathbb F_4$, so we can embed that model by sending $x$
+to $\beta$.
+
+In this example every primitive quartic satisfies the compatibility
+rule with $C_{2,2}(x)=x^2+x+1$. The Conway convention chooses the
+specific quartic $C_{2,4}(x)=x^4+x+1$. In general, the subgroup
+argument guarantees that the prescribed power generates the smaller
+field's nonzero elements. The Conway rule also requires it to satisfy
+the smaller field's chosen polynomial.
 
 #### The general rule
 
