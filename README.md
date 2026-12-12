@@ -82,11 +82,18 @@ $\beta^2+\beta+1=0$. This is the relation satisfied by $x$ in our
 model of $\mathbb F_4$, so we can embed that model by sending $x$
 to $\beta$.
 
-We choose $C_{2,2}(x)=x^2+x+1$ first, then test primitive quartics
-against it. A quartic passes the compatibility test if its root
-$\alpha$ gives $C_{2,2}(\alpha^5)=0$. As we just showed, every
-primitive quartic over $\mathbb F_2$ passes this test. In particular,
-both $x^4+x+1$ and $x^4+x^3+1$ qualify.
+We choose $C_{2,2}(x)=x^2+x+1$ first. For a root $\alpha$ of a
+primitive quartic, we want $\beta=\alpha^5$ to do two things.
+
+1. Have order 3, so it generates $\mathbb F_4^\times$.
+2. Satisfy $C_{2,2}(\beta)=0$, so we can send $x$ to $\beta$ in the
+   polynomial model of $\mathbb F_4$.
+
+Primitivity guarantees the first condition. In this example, the first
+condition implies the second, since both elements of order 3 satisfy
+$x^2+x+1=0$. Thus both primitive quartics, $x^4+x+1$ and $x^4+x^3+1$,
+pass the compatibility test. In general, satisfying the prescribed
+polynomial is an extra requirement.
 
 Compatibility therefore leaves two choices in this example. The
 Conway convention takes the first qualifying polynomial in its fixed
@@ -125,6 +132,28 @@ and $d$ divides $r$, the two exponent ratios multiply to the direct
 ratio $(p^r-1)/(p^e-1)$. When several monic primitive irreducible
 polynomials satisfy the rule, the Conway convention picks the first
 one in a fixed ordering.
+
+#### Two more examples
+
+**From $\mathbb F_3$ to $\mathbb F_9$.** The chosen linear polynomial is
+$C_{3,1}(x)=x+1$, whose root is $2=-1$ in $\mathbb F_3$. Let $\alpha$
+be a root of $C_{3,2}(x)=x^2+2x+2$. It has order 8, so the prescribed
+power is $\beta=\alpha^{(9-1)/(3-1)}=\alpha^4$, which has order 2.
+The only element of order 2 in $\mathbb F_3^\times$ is $-1$, so
+$\beta+1=0$ follows automatically.
+
+**From $\mathbb F_5$ to $\mathbb F_{25}$.** Here the chosen linear
+polynomial is $C_{5,1}(x)=x+3$, whose root is $2$ in $\mathbb F_5$.
+Let $\alpha$ be a root of $C_{5,2}(x)=x^2+4x+2$. It has order 24,
+so the prescribed power is $\beta=\alpha^{(25-1)/(5-1)}=\alpha^6$,
+which has order 4. The other root of the quadratic is $\alpha^5$,
+so the product of its roots gives $\alpha^6=2$. Thus $\beta+3=0$.
+
+Now take the primitive element $\alpha^{-1}$ instead. Its sixth power
+is $2^{-1}=3$ in $\mathbb F_5$. This still has order 4, but
+$C_{5,1}(3)=3+3=1$ in $\mathbb F_5$. The minimal polynomial of
+$\alpha^{-1}$ is therefore a primitive quadratic that fails the
+compatibility test with $C_{5,1}$.
 
 #### Conway polynomials for small primes
 
