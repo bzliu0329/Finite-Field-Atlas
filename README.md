@@ -149,11 +149,16 @@ so the prescribed power is $\beta=\alpha^{(25-1)/(5-1)}=\alpha^6$,
 which has order 4. The other root of the quadratic is $\alpha^5$,
 so the product of its roots gives $\alpha^6=2$. Thus $\beta+3=0$.
 
-Now take the primitive element $\alpha^{-1}$ instead. Its sixth power
-is $2^{-1}=3$ in $\mathbb F_5$. This still has order 4, but
-$C_{5,1}(3)=3+3=1$ in $\mathbb F_5$. The minimal polynomial of
-$\alpha^{-1}$ is therefore a primitive quadratic that fails the
-compatibility test with $C_{5,1}$.
+**A primitive quadratic that fails the test.** Set
+$\gamma=\alpha^{-1}$. Dividing $\alpha^2+4\alpha+2=0$ by $\alpha^2$
+gives $1+4\gamma+2\gamma^2=0$. Multiplying by $3=2^{-1}$ in
+$\mathbb F_5$ gives $\gamma^2+2\gamma+3=0$. Thus
+$f(x)=x^2+2x+3$ is a primitive quadratic, because its root $\gamma$
+has the same order 24 as $\alpha$.
+
+But $\gamma^6=(\alpha^6)^{-1}=2^{-1}=3$ in $\mathbb F_5$. This has
+order 4, yet $C_{5,1}(\gamma^6)=3+3=1$ in $\mathbb F_5$. So
+$x^2+2x+3$ is incompatible with the prescribed polynomial $x+3$.
 
 #### Conway polynomials for small primes
 
