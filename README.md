@@ -82,12 +82,15 @@ $\beta^2+\beta+1=0$. This is the relation satisfied by $x$ in our
 model of $\mathbb F_4$, so we can embed that model by sending $x$
 to $\beta$.
 
-In this example every primitive quartic satisfies the compatibility
-rule with $C_{2,2}(x)=x^2+x+1$. The Conway convention chooses the
-specific quartic $C_{2,4}(x)=x^4+x+1$. In general, the subgroup
-argument guarantees that the prescribed power generates the smaller
-field's nonzero elements. The Conway rule also requires it to satisfy
-the smaller field's chosen polynomial.
+We choose $C_{2,2}(x)=x^2+x+1$ first, then test primitive quartics
+against it. A quartic passes the compatibility test if its root
+$\alpha$ gives $C_{2,2}(\alpha^5)=0$. As we just showed, every
+primitive quartic over $\mathbb F_2$ passes this test. In particular,
+both $x^4+x+1$ and $x^4+x^3+1$ qualify.
+
+Compatibility therefore leaves two choices in this example. The
+Conway convention takes the first qualifying polynomial in its fixed
+ordering, which gives $C_{2,4}(x)=x^4+x+1$.
 
 #### The general rule
 
