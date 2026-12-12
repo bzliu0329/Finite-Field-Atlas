@@ -35,44 +35,37 @@ the WebView2 offline installer.
 
 ## Mathematical foundations and attribution
 
-Finite Field Atlas is based on the following two papers. Together they provide
-the algorithmic and structural mathematics behind the app's compatible finite
-fields, canonical subfield embeddings, Kronecker bases, and multiplication
-matrices.
+The elements of $\mathbb F_p$ are easy to write down. Use $0,1,\ldots,p-1$
+and do arithmetic modulo $p$. For $\mathbb F_{p^r}$ with $r>1$, we need a
+different way to write the elements and a rule for multiplying them.
 
 ### Conway polynomials
 
+Start by picking an irreducible polynomial $f(x)$ of degree $r$ over
+$\mathbb F_p$. The field elements are the polynomial remainders of degree
+less than $r$. To multiply two elements, multiply the polynomials and take
+the remainder modulo $f(x)$.
+
+For example, if we use $f(x)=x^2+x+1$ over $\mathbb F_2$, the four elements
+are $0$, $1$, $x$, and $x+1$. The relation $x^2+x+1=0$ gives
+$x\cdot x=x+1$.
+
+Any irreducible polynomial of the right degree gives a model of the field.
+The Atlas also needs to match elements across fields. For example, to show
+$\mathbb F_4$ inside $\mathbb F_{16}$, it needs to know which element of
+$\mathbb F_{16}$ represents the $x$ in our model of $\mathbb F_4$.
+
+Conway polynomials make those choices together. When $d$ divides $r$, the
+generator of $\mathbb F_{p^d}$ matches a specific power of the generator
+of $\mathbb F_{p^r}$. This gives the Atlas a consistent way to show how the
+subfields sit inside a larger field.
+
+The Atlas bundles Conway polynomials for commonly used binary fields and
+searches for them directly in other small fields. For the definition and
+faster ways to compute these polynomials, see
 [Lenwood S. Heath and Nicholas A. Loehr, "New algorithms for generating Conway
 polynomials over finite fields," *Journal of Symbolic Computation* 38 (2004),
-1003-1024](https://doi.org/10.1016/j.jsc.2004.03.002).
-
-A Conway polynomial \(C_{p,n}\) is not merely an arbitrary irreducible
-polynomial for constructing \(\mathbb F_{p^n}\). It is the lexicographically
-first monic, primitive, irreducible polynomial satisfying compatibility with the
-Conway polynomials for every proper subfield degree \(d\mid n\). If \(\epsilon\)
-is a root of \(C_{p,n}\), this compatibility makes
-
-\[
-\epsilon^{(p^n-1)/(p^d-1)}
-\]
-
-the distinguished Conway generator of the embedded copy of
-\(\mathbb F_{p^d}\). This is the reason the app can place every subfield in one
-ambient field without making unrelated choices of generators.
-
-Heath and Loehr also explain why a direct lexicographic search through all
-degree-\(n\) polynomials can be prohibitively expensive and give two faster
-constructions. One works with compatible elements in the cyclic multiplicative
-group and searches only suitable roots; the other forms a greatest common
-divisor of transformed lower-degree Conway polynomials and extracts the
-primitive candidate with the smallest minimal polynomial. Both reduce the
-search by reusing compatibility with the maximal proper subfields instead of
-testing the full space blindly.
-
-The current app bundles commonly used binary Conway polynomials and uses a
-recursive, definition-driven search for other small fields. The paper supplies
-the mathematical provenance for that definition and the scalable algorithms
-for generating larger tables efficiently.
+1003–1024](https://doi.org/10.1016/j.jsc.2004.03.002).
 
 ### Matrix representations and subfield structure
 
