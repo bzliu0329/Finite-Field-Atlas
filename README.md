@@ -133,6 +133,17 @@ ratio $(p^r-1)/(p^e-1)$. When several monic primitive irreducible
 polynomials satisfy the rule, the Conway convention picks the first
 one in a fixed ordering.
 
+> **The recursive construction.** Fix a prime $p$ and start with a
+> prescribed monic linear polynomial whose root generates
+> $\mathbb F_p^\times$. Then work through degrees $r=2,3,4,\ldots$.
+> At degree $r$, choose the first monic primitive polynomial in the
+> Conway ordering whose root $\alpha$ satisfies this rule for every
+> proper divisor $d$ of $r$: the prescribed power
+> $\alpha^{(p^r-1)/(p^d-1)}$ is a root of the polynomial already chosen
+> in degree $d$. Such a choice exists at every step, so the process
+> continues to every extension degree. Starting with the Conway linear
+> polynomial gives the usual sequence $C_{p,1},C_{p,2},C_{p,3},\ldots$.
+
 #### Two more examples
 
 **From $\mathbb F_3$ to $\mathbb F_9$.** The chosen linear polynomial is
