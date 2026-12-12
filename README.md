@@ -46,21 +46,27 @@ $\mathbb F_p$. The field elements are the polynomial remainders of degree
 less than $r$. To multiply two elements, multiply the polynomials and take
 the remainder modulo $f(x)$.
 
-For example, if we use $f(x)=x^2+x+1$ over $\mathbb F_2$, the four elements
-are $0$, $1$, $x$, and $x+1$. The relation $x^2+x+1=0$ gives
-$x\cdot x=x+1$.
+For example, take $f(x)=x^2+x+1$ over $\mathbb F_2$. The four elements
+are $0$, $1$, $x$, and $x+1$. The defining relation gives $x^2=x+1$,
+so $1,x,x^2$ are all the nonzero elements. In fact,
+$x^3=x(x+1)=x^2+x=1$. Thus $x$ generates the multiplicative group of
+$\mathbb F_4$.
 
-Any irreducible polynomial of the right degree gives a model of the field.
-The Atlas also needs to match elements across fields. For example, to show
-$\mathbb F_4$ inside $\mathbb F_{16}$, it needs to know which element of
-$\mathbb F_{16}$ represents the $x$ in our model of $\mathbb F_4$.
+Now take an irreducible polynomial of degree 4 over $\mathbb F_2$ to
+construct $\mathbb F_{16}$. Can we again list all the nonzero elements
+as powers of $x$? The answer depends on the polynomial. For example,
+$x^4+x^3+x^2+x+1$ is irreducible, but multiplying its defining relation
+by $x-1$ gives $x^5-1=0$. Since $x\ne 1$, its powers cycle after just
+five steps. To get all 15 nonzero elements as powers of $x$, choose a
+**primitive** polynomial, meaning one whose root generates the entire
+multiplicative group.
 
 #### Embedding the four-element field in the sixteen-element field
 
-Choose the degree-2 Conway polynomial $C_{2,2}(x)=x^2+x+1$ first. The
-degree-4 Conway polynomial is $C_{2,4}(x)=x^4+x+1$. If $\alpha$ is a root
-of $C_{2,4}$, then the element $x$ in our model of $\mathbb F_4$ maps to
-$\beta=\alpha^5$ in $\mathbb F_{16}$.
+Take the primitive quartic $x^4+x+1$, and call its root $\alpha$ to
+distinguish it from the $x$ in our model of $\mathbb F_4$. We want to
+know which power of $\alpha$ should represent that smaller field's
+generator. The Conway choice sends $x$ to $\beta=\alpha^5$.
 
 Why the fifth power? The nonzero elements of $\mathbb F_{16}$ are the
 15 powers of $\alpha$. The nonzero elements of its subfield $\mathbb F_4$
@@ -68,7 +74,10 @@ form a subgroup of size 3. Taking every fifth power gives exactly that
 subgroup, with elements $1,\alpha^5,\alpha^{10}$. In particular,
 $\beta^3=\alpha^{15}=1$ and $\beta\ne 1$. Factoring $\beta^3-1$ gives
 $(\beta-1)(\beta^2+\beta+1)=0$, so $\beta^2+\beta+1=0$.
-That is the same relation that $x$ satisfies in our model of $\mathbb F_4$.
+That is the defining relation for $x$ in $\mathbb F_4$. The two
+polynomials are the Conway polynomials $C_{2,2}(x)=x^2+x+1$ and
+$C_{2,4}(x)=x^4+x+1$. Their compatibility is what lets us send $x$
+to $\alpha^5$ and preserve the smaller field's arithmetic.
 
 #### The general rule
 
