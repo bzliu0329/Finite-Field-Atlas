@@ -55,47 +55,46 @@ The Atlas also needs to match elements across fields. For example, to show
 $\mathbb F_4$ inside $\mathbb F_{16}$, it needs to know which element of
 $\mathbb F_{16}$ represents the $x$ in our model of $\mathbb F_4$.
 
-#### The rule for $mathbb F_4$ inside $mathbb F_{16}$
+#### Embedding the four-element field in the sixteen-element field
 
 Choose the degree-2 Conway polynomial $C_{2,2}(x)=x^2+x+1$ first. The
-degree-4 Conway polynomial is $C_{2,4}(x)=x^4+x+1$. If $alpha$ is a root
-of $C_{2,4}$, then the element $x$ in our model of $mathbb F_4$ maps to
-$eta=alpha^5$ in $mathbb F_{16}$.
+degree-4 Conway polynomial is $C_{2,4}(x)=x^4+x+1$. If $\alpha$ is a root
+of $C_{2,4}$, then the element $x$ in our model of $\mathbb F_4$ maps to
+$\beta=\alpha^5$ in $\mathbb F_{16}$.
 
-Why the fifth power? The nonzero elements of $mathbb F_{16}$ are the
-15 powers of $alpha$. The nonzero elements of its subfield $mathbb F_4$
+Why the fifth power? The nonzero elements of $\mathbb F_{16}$ are the
+15 powers of $\alpha$. The nonzero elements of its subfield $\mathbb F_4$
 form a subgroup of size 3. Taking every fifth power gives exactly that
-subgroup, with elements $1,alpha^5,alpha^{10}$. In particular,
-$eta^3=alpha^{15}=1$ and $eta
-e 1$. Factoring $eta^3-1$ gives
-$(eta-1)(eta^2+eta+1)=0$, so $eta^2+eta+1=0$.
-That is the same relation that $x$ satisfies in our model of $mathbb F_4$.
+subgroup, with elements $1,\alpha^5,\alpha^{10}$. In particular,
+$\beta^3=\alpha^{15}=1$ and $\beta\ne 1$. Factoring $\beta^3-1$ gives
+$(\beta-1)(\beta^2+\beta+1)=0$, so $\beta^2+\beta+1=0$.
+That is the same relation that $x$ satisfies in our model of $\mathbb F_4$.
 
 #### The general rule
 
-Write $C_{p,r}$ for the degree-$r$ Conway polynomial over $mathbb F_p$.
+Write $C_{p,r}$ for the Conway polynomial of degree $r$ over $\mathbb F_p$.
 It is chosen after the Conway polynomials $C_{p,d}$ for the proper divisors
-$d$ of $r$. A root $alpha$ of $C_{p,r}$ must generate the nonzero elements
-of $mathbb F_{p^r}$ under multiplication. Such a root is called
+$d$ of $r$. A root $\alpha$ of $C_{p,r}$ must generate the nonzero elements
+of $\mathbb F_{p^r}$ under multiplication. Such a root is called
 **primitive**. The compatibility rule is that for each proper divisor $d$
 of $r$,
 
 $$
-eta=alpha^{(p^r-1)/(p^d-1)}
-qquad	ext{must satisfy}qquad C_{p,d}(eta)=0.
+\beta=\alpha^{(p^r-1)/(p^d-1)}
+\qquad\text{must satisfy}\qquad C_{p,d}(\beta)=0.
 $$
 
 There are $p^r-1$ nonzero elements in the larger field and $p^d-1$ in
 the subfield. The exponent is their ratio. If we let $m$ be that ratio,
-then $eta^k=1$ exactly when $p^r-1$ divides $mk$, or equivalently when
-$p^d-1$ divides $k$. So $eta$ has order $p^d-1$ and generates the
+then $\beta^k=1$ exactly when $p^r-1$ divides $mk$, or equivalently when
+$p^d-1$ divides $k$. So $\beta$ has order $p^d-1$ and generates the
 unique subgroup of that size. This subgroup is precisely the set of
-nonzero elements of the subfield $mathbb F_{p^d}$.
+nonzero elements of the subfield $\mathbb F_{p^d}$.
 
-The order tells us that $eta$ generates the subfield. The equation
-$C_{p,d}(eta)=0$ also tells us that we can plug $eta$ in for $x$ in
+The order tells us that $\beta$ generates the subfield. The equation
+$C_{p,d}(\beta)=0$ also tells us that we can plug $\beta$ in for $x$ in
 the polynomial model of the smaller field. For example, the element
-$1+x$ in that model becomes $1+eta$ in the larger field. This is what
+$1+x$ in that model becomes $1+\beta$ in the larger field. This is what
 lets the Atlas carry out addition and multiplication the same way before
 and after embedding.
 
@@ -113,10 +112,10 @@ one in a fixed ordering.
 | $3$ | $x+1$ | $x^2+2x+2$ | $x^3+2x+1$ | $x^4+2x^3+2$ |
 | $5$ | $x+3$ | $x^2+4x+2$ | $x^3+3x+3$ | $x^4+4x^2+4x+2$ |
 
-For instance, in the $p=3$ row, a root $alpha$ of $C_{3,4}$ gives
-a root $alpha^{10}$ of $C_{3,2}$ because $(3^4-1)/(3^2-1)=10$.
+For instance, in the $p=3$ row, a root $\alpha$ of $C_{3,4}$ gives
+a root $\alpha^{10}$ of $C_{3,2}$ because $(3^4-1)/(3^2-1)=10$.
 The degree-3 polynomial is also in the table, but $3$ does not divide
-$4$, so the corresponding field is not a subfield of $mathbb F_{3^4}$.
+$4$, so the corresponding field is not a subfield of $\mathbb F_{3^4}$.
 
 The entries come from Frank Lübeck's tables for
 [$p=2$](https://www.math.rwth-aachen.de/~Frank.Luebeck/data/ConwayPol/CP2.html),
